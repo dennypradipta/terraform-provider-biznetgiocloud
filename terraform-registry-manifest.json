@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "metadata": {
+    "providers": {
+      "biznetgiocloud": {
+        "docs_link": "https://registry.terraform.io/providers/dennypradipta/biznetgiocloud/latest/docs"
+      }
+    }
+  }
+}

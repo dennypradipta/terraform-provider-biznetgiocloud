@@ -1,0 +1,6 @@
+terraform-provider-biznetgiocloud
+dist/
+crash.log
+crash.*.log
+.terraform/
+*.tfstate*

@@ -1,0 +1,67 @@
+version: 2
+
+project_name: terraform-provider-biznetgiocloud
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - binary: terraform-provider-biznetgiocloud
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos:
+      - darwin
+      - linux
+      - windows
+      - freebsd
+    goarch:
+      - amd64
+      - arm64
+      - "386"
+      - arm
+    ignore:
+      - goos: darwin
+        goarch: "386"
+      - goos: darwin
+        goarch: arm
+      - goos: windows
+        goarch: arm
+      - goos: freebsd
+        goarch: arm64
+      - goos: freebsd
+        goarch: arm
+
+archives:
+  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [zip]
+    files: [LICENSE]
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
+  algorithm: sha256
+
+# Terraform Registry menerima release tanpa tanda tangan GPG. Kalau mau
+# sign, uncomment blok ini dan set secret GPG_FINGERPRINT + key di CI.
+# signs:
+#   - artifacts: checksum
+#     args:
+#       [
+#         "--batch",
+#         "--local-user",
+#         "{{ .Env.GPG_FINGERPRINT }}",
+#         "--output",
+#         "${signature}",
+#         "--detach-sign",
+#         "${artifact}",
+#       ]
+
+changelog:
+  disable: true
+
+release:
+  draft: false
