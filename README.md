@@ -13,11 +13,20 @@ This project is not affiliated with PT Biznet Gio Nusantara.
 | Kind | Name | What it does |
 | --- | --- | --- |
 | Data source | `biznetgiocloud_neolite_products` | List NEO Lite packages with CPU, RAM, and price |
-| Data source | `biznetgiocloud_neolite_os_list` | List OS images for one package |
-| Resource | `biznetgiocloud_neolite_keypair` | Create an SSH key pair |
+| Data source | `biznetgiocloud_neolite_pro_products` | Same, for NEO Lite Pro |
+| Data source | `biznetgiocloud_neolite_os_list` | OS images for one NEO Lite package |
+| Data source | `biznetgiocloud_neolite_pro_os_list` | OS images for one NEO Lite Pro package |
+| Resource | `biznetgiocloud_neolite_keypair` | Create an SSH key pair (NEO Lite pool) |
+| Resource | `biznetgiocloud_neolite_pro_keypair` | Create an SSH key pair (NEO Lite Pro pool) |
 | Resource | `biznetgiocloud_neolite_vm` | Order and manage a NEO Lite VM |
+| Resource | `biznetgiocloud_neolite_pro_vm` | Order and manage a NEO Lite Pro VM |
 
-Support for NEO Lite Pro, NEO Metal, NEO GPU, and Object Storage comes later.
+NEO Lite Pro uses the same arguments as NEO Lite, so the two resources behave the
+same. The difference is the product: Pro has dedicated vCPU and its own package
+ids. Support for NEO Metal, NEO GPU, and Object Storage comes later.
+
+-> Key pairs are not shared between product lines. A NEO Lite `keypair_id` will
+not work on a NEO Lite Pro VM, and the other way around.
 
 ## Requirements
 
@@ -131,8 +140,9 @@ Biznet GIO price list for NEO Lite (public list prices, check your own catalog):
 | MM 8.4 | 4 | 8 GB | Rp269.000 |
 | LL 16.8 | 8 | 16 GB | Rp459.000 |
 
-`data.biznetgiocloud_neolite_products` returns the price for your account, so
-prefer it over this table. Extra disk costs Rp1.650/GB/month.
+The table only covers NEO Lite. NEO Lite Pro is a different price list: read it
+from `data.biznetgiocloud_neolite_pro_products` (field `billing[].price`), which
+returns the price for your account. Extra disk costs Rp1.650/GB/month.
 
 `terraform destroy` cancels the service and deletes the disk. Data is gone.
 

@@ -24,6 +24,7 @@ var (
 
 type keypairResource struct {
 	client *api.Client
+	pro    bool
 }
 
 type keypairModel struct {
@@ -40,13 +41,29 @@ var privateKeys = []string{"private_key", "privatekey", "private", "secret_key",
 
 func NewKeypairResource() resource.Resource { return &keypairResource{} }
 
+// NewKeypairProResource adalah keypair untuk pool NEO Lite Pro (terpisah dari
+// pool NEO Lite).
+func NewKeypairProResource() resource.Resource { return &keypairResource{pro: true} }
+
 func (r *keypairResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	if r.pro {
+		resp.TypeName = req.ProviderTypeName + "_neolite_pro_keypair"
+		return
+	}
 	resp.TypeName = req.ProviderTypeName + "_neolite_keypair"
 }
 
+func (r *keypairResource) service() *api.Service {
+	if r.pro {
+		return r.client.NeolitePro()
+	}
+	return r.client.Neolite()
+}
+
 func (r *keypairResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	line := productLine(r.pro)
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "SSH keypair di pool NEO Lite. Private key hanya muncul sekali, di response create.",
+		MarkdownDescription: "SSH keypair di pool " + line + ". Private key hanya muncul sekali, di response create.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -60,7 +77,7 @@ func (r *keypairResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"keypair_id": schema.Int64Attribute{
 				Computed:            true,
-				MarkdownDescription: "Id keypair, dipakai `biznetgiocloud_neolite_vm`.",
+				MarkdownDescription: "Id keypair, dipakai resource VM " + line + ".",
 				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"public_key": schema.StringAttribute{
@@ -89,7 +106,7 @@ func (r *keypairResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	keypair, raw, err := r.client.NeoliteKeypairCreate(ctx, data.Name.ValueString())
+	keypair, raw, err := r.service().KeypairCreate(ctx, data.Name.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Gagal membuat keypair", err.Error())
 		return
@@ -118,7 +135,7 @@ func (r *keypairResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	keypairs, err := r.client.NeoliteKeypairs(ctx)
+	keypairs, err := r.service().Keypairs(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Gagal membaca keypair", err.Error())
 		return
@@ -150,7 +167,7 @@ func (r *keypairResource) Delete(ctx context.Context, req resource.DeleteRequest
 		return
 	}
 
-	if err := r.client.NeoliteKeypairDelete(ctx, data.KeypairID.ValueInt64()); err != nil && !api.IsNotFound(err) {
+	if err := r.service().KeypairDelete(ctx, data.KeypairID.ValueInt64()); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError("Gagal menghapus keypair", err.Error())
 	}
 }

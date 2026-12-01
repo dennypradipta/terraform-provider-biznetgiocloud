@@ -17,6 +17,7 @@ var (
 
 type osListDataSource struct {
 	client *api.Client
+	pro    bool
 }
 
 type osListModel struct {
@@ -35,13 +36,21 @@ type osModel struct {
 
 func NewOSListDataSource() datasource.DataSource { return &osListDataSource{} }
 
+// NewOSListProDataSource adalah daftar OS untuk paket NEO Lite Pro.
+func NewOSListProDataSource() datasource.DataSource { return &osListDataSource{pro: true} }
+
 func (d *osListDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	if d.pro {
+		resp.TypeName = req.ProviderTypeName + "_neolite_pro_os_list"
+		return
+	}
 	resp.TypeName = req.ProviderTypeName + "_neolite_os_list"
 }
 
 func (d *osListDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	line := productLine(d.pro)
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Template OS yang tersedia untuk satu paket NEO Lite. Nilai `name` dipakai sebagai `select_os`.",
+		MarkdownDescription: "Template OS yang tersedia untuk satu paket " + line + ". Nilai `name` dipakai sebagai `select_os`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -49,7 +58,7 @@ func (d *osListDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 			},
 			"product_id": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "Paket yang ditanyakan, dari `biznetgiocloud_neolite_products`.",
+				MarkdownDescription: "Paket yang ditanyakan, dari data source katalog " + line + ".",
 			},
 			"oss": schema.ListNestedAttribute{
 				Computed:            true,
@@ -58,7 +67,7 @@ func (d *osListDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 					Attributes: map[string]schema.Attribute{
 						"name":   schema.StringAttribute{Computed: true, MarkdownDescription: "String yang dikirim sebagai `select_os`."},
 						"vmid":   schema.Int64Attribute{Computed: true, MarkdownDescription: "Id template Proxmox."},
-						"node":   schema.StringAttribute{Computed: true, MarkdownDescription: "Node Proxmox penyimpan template."},
+						"node":   schema.StringAttribute{Computed: true, MarkdownDescription: "Node penyimpan template."},
 						"maxmem": schema.Int64Attribute{Computed: true, MarkdownDescription: "Batas RAM template (MB)."},
 						"maxcpu": schema.Int64Attribute{Computed: true, MarkdownDescription: "Batas CPU template."},
 					},
@@ -77,7 +86,6 @@ func (d *osListDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		resp.Diagnostics.AddError("Provider belum terkonfigurasi", "Data source dipanggil sebelum api_key tersedia.")
 		return
 	}
-	c := d.client
 
 	var data osListModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
@@ -85,13 +93,14 @@ func (d *osListDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		return
 	}
 
-	images, err := c.NeoliteOSList(ctx, data.ProductID.ValueInt64())
+	images, err := d.service().OSList(ctx, data.ProductID.ValueInt64())
 	if err != nil {
-		resp.Diagnostics.AddError("Gagal membaca daftar OS", err.Error())
+		resp.Diagnostics.AddError("Gagal membaca daftar OS "+productLine(d.pro), err.Error())
 		return
 	}
 
-	data.ID = types.StringValue(fmt.Sprintf("neolite-os-%d", data.ProductID.ValueInt64()))
+	productID := data.ProductID.ValueInt64()
+	data.ID = types.StringValue(fmt.Sprintf("%s-os-%d", serviceKey(d.pro), productID))
 	for _, image := range images {
 		data.OSS = append(data.OSS, osModel{
 			Name:   types.StringValue(image.Name),
@@ -103,4 +112,11 @@ func (d *osListDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+func (d *osListDataSource) service() *api.Service {
+	if d.pro {
+		return d.client.NeolitePro()
+	}
+	return d.client.Neolite()
 }

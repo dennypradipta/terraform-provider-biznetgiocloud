@@ -16,6 +16,7 @@ var (
 
 type productsDataSource struct {
 	client *api.Client
+	pro    bool
 }
 
 type productsModel struct {
@@ -43,13 +44,21 @@ type productBilling struct {
 
 func NewProductsDataSource() datasource.DataSource { return &productsDataSource{} }
 
+// NewProductsProDataSource adalah katalog NEO Lite Pro.
+func NewProductsProDataSource() datasource.DataSource { return &productsDataSource{pro: true} }
+
 func (d *productsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	if d.pro {
+		resp.TypeName = req.ProviderTypeName + "_neolite_pro_products"
+		return
+	}
 	resp.TypeName = req.ProviderTypeName + "_neolite_products"
 }
 
 func (d *productsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+	line := productLine(d.pro)
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Daftar paket NEO Lite di akun ini, lengkap dengan spek dan harga per siklus.",
+		MarkdownDescription: "Daftar paket " + line + " di akun ini, lengkap dengan spek dan harga per siklus.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -60,7 +69,7 @@ func (d *productsDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 				MarkdownDescription: "Paket yang tersedia, terurut `product_id`.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"product_id":      schema.Int64Attribute{Computed: true, MarkdownDescription: "Id paket, dipakai `biznetgiocloud_neolite_vm`."},
+						"product_id":      schema.Int64Attribute{Computed: true, MarkdownDescription: "Id paket, dipakai resource VM " + line + "."},
 						"name":            schema.StringAttribute{Computed: true, MarkdownDescription: "Label paket, mis. `MS 4.2`."},
 						"description":     schema.StringAttribute{Computed: true, MarkdownDescription: "Deskripsi paket."},
 						"category_id":     schema.Int64Attribute{Computed: true, MarkdownDescription: "Id kategori."},
@@ -95,15 +104,14 @@ func (d *productsDataSource) Read(ctx context.Context, req datasource.ReadReques
 		resp.Diagnostics.AddError("Provider belum terkonfigurasi", "Data source dipanggil sebelum api_key tersedia.")
 		return
 	}
-	c := d.client
 
-	products, err := c.NeoliteProducts(ctx)
+	products, err := d.service().Products(ctx)
 	if err != nil {
-		resp.Diagnostics.AddError("Gagal membaca paket NEO Lite", err.Error())
+		resp.Diagnostics.AddError("Gagal membaca paket "+productLine(d.pro), err.Error())
 		return
 	}
 
-	data := productsModel{ID: types.StringValue("neolite-products")}
+	data := productsModel{ID: types.StringValue(serviceKey(d.pro) + "-products")}
 	for _, p := range products {
 		item := productModel{
 			ProductID:      types.Int64Value(p.ProductID.Int64()),
@@ -126,4 +134,11 @@ func (d *productsDataSource) Read(ctx context.Context, req datasource.ReadReques
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+func (d *productsDataSource) service() *api.Service {
+	if d.pro {
+		return d.client.NeolitePro()
+	}
+	return d.client.Neolite()
 }

@@ -33,6 +33,7 @@ var (
 
 type vmResource struct {
 	client *api.Client
+	pro    bool
 }
 
 type vmModel struct {
@@ -98,13 +99,27 @@ var (
 
 func NewVMResource() resource.Resource { return &vmResource{} }
 
+// NewVMProResource adalah VM NEO Lite Pro (dedicated vCPU).
+func NewVMProResource() resource.Resource { return &vmResource{pro: true} }
+
 func (r *vmResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	if r.pro {
+		resp.TypeName = req.ProviderTypeName + "_neolite_pro_vm"
+		return
+	}
 	resp.TypeName = req.ProviderTypeName + "_neolite_vm"
+}
+
+func (r *vmResource) service() *api.Service {
+	if r.pro {
+		return r.client.NeolitePro()
+	}
+	return r.client.Neolite()
 }
 
 func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "VM NEO Lite. Order create dan upgrade adalah tagihan nyata di akun portal.",
+		MarkdownDescription: "VM " + productLine(r.pro) + ". Order create dan upgrade adalah tagihan nyata di akun portal.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
@@ -149,11 +164,11 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 			},
 			"product_id": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "Paket NEO Lite. Mengganti nilai memanggil change-package (order baru).",
+				MarkdownDescription: "Paket " + productLine(r.pro) + ". Mengganti nilai memanggil change-package (order baru).",
 			},
 			"select_os": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Template OS dari `biznetgiocloud_neolite_os_list`. Create-only; untuk ganti OS pakai `rebuild_os`.",
+				MarkdownDescription: "Template OS dari data source daftar OS " + productLine(r.pro) + ". Create-only; untuk ganti OS pakai `rebuild_os`.",
 			},
 			"keypair_id": schema.Int64Attribute{
 				Required:            true,
@@ -249,7 +264,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	order, err := r.client.NeoliteCreate(ctx, api.CreateVMRequest{
+	order, err := r.service().CreateVM(ctx, api.CreateVMRequest{
 		ProductID:       data.ProductID.ValueInt64(),
 		Cycle:           data.Cycle.ValueString(),
 		SelectOS:        data.SelectOS.ValueString(),
@@ -276,14 +291,47 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		return
 	}
 
+	// disk_size disimpan sebagai target. Kalau lebih besar dari bawaan paket,
+	// resize dijalankan setelah VM aktif.
+	targetDisk := data.DiskSize
+	if !targetDisk.IsNull() && !targetDisk.IsUnknown() {
+		data.DiskSize = types.Int64Null()
+	}
+
 	if err := r.refresh(ctx, &data); err != nil {
 		resp.Diagnostics.AddError("Gagal membaca VM setelah create", err.Error())
 		return
 	}
 
+	if !targetDisk.IsNull() && !targetDisk.IsUnknown() {
+		actual := data.DiskSize.ValueInt64()
+		switch want := targetDisk.ValueInt64(); {
+		case want > actual:
+			if _, err := r.service().ResizeDisk(ctx, data.ID.ValueString(), api.ResizeDiskRequest{
+				DiskSize:  want,
+				PayWithCC: api.YesNo(data.PayWithCreditCard.ValueBool()),
+			}); err != nil {
+				resp.Diagnostics.AddError("Gagal menambah disk setelah create", err.Error())
+				return
+			}
+			if err := r.waitActive(ctx, data.ID.ValueString()); err != nil {
+				resp.Diagnostics.AddError("VM tidak kembali aktif setelah resize", err.Error())
+				return
+			}
+			data.DiskSize = targetDisk
+		case want < actual:
+			resp.Diagnostics.AddAttributeError(
+				path.Root("disk_size"),
+				"Disk hanya bisa diperbesar",
+				fmt.Sprintf("Paket sudah memberi %d GB, config meminta %d GB.", actual, want),
+			)
+			return
+		}
+	}
+
 	// power_state selain start berarti VM memang diminta mati/suspend.
 	if state := data.PowerState.ValueString(); state != "" && state != "start" {
-		if err := r.client.NeoliteSetState(ctx, data.ID.ValueString(), state); err != nil {
+		if err := r.service().SetState(ctx, data.ID.ValueString(), state); err != nil {
 			resp.Diagnostics.AddError("Gagal mengubah daya VM", err.Error())
 			return
 		}
@@ -350,14 +398,14 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	data.Timeouts = plan.Timeouts
 
 	if changed(plan.VMName, state.VMName) {
-		if err := r.client.NeoliteRename(ctx, id, plan.VMName.ValueString()); err != nil {
+		if err := r.service().Rename(ctx, id, plan.VMName.ValueString()); err != nil {
 			resp.Diagnostics.AddError("Gagal mengganti nama VM", err.Error())
 			return
 		}
 	}
 
 	if changedInt(plan.KeypairID, state.KeypairID) {
-		if err := r.client.NeoliteAssignKeypair(ctx, id, plan.KeypairID.ValueInt64()); err != nil {
+		if err := r.service().AssignKeypair(ctx, id, plan.KeypairID.ValueInt64()); err != nil {
 			resp.Diagnostics.AddError("Gagal mengganti keypair", err.Error())
 			return
 		}
@@ -365,7 +413,7 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	}
 
 	if changedInt(plan.ProductID, state.ProductID) {
-		_, err := r.client.NeoliteChangePackage(ctx, id, api.ChangePackageRequest{
+		_, err := r.service().ChangePackage(ctx, id, api.ChangePackageRequest{
 			NewProductID: plan.ProductID.ValueInt64(),
 			PayWithCC:    api.YesNo(plan.PayWithCreditCard.ValueBool()),
 		})
@@ -381,7 +429,7 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	}
 
 	if changedInt(plan.DiskSize, state.DiskSize) && !plan.DiskSize.IsNull() {
-		_, err := r.client.NeoliteResizeDisk(ctx, id, api.ResizeDiskRequest{
+		_, err := r.service().ResizeDisk(ctx, id, api.ResizeDiskRequest{
 			DiskSize:  plan.DiskSize.ValueInt64(),
 			PayWithCC: api.YesNo(plan.PayWithCreditCard.ValueBool()),
 		})
@@ -398,7 +446,7 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 
 	if changed(plan.RebuildOS, state.RebuildOS) && !plan.RebuildOS.IsNull() && !plan.RebuildOS.IsUnknown() {
 		image := strings.SplitN(plan.RebuildOS.ValueString(), "#", 2)[0]
-		if err := r.client.NeoliteRebuild(ctx, id, image); err != nil {
+		if err := r.service().Rebuild(ctx, id, image); err != nil {
 			resp.Diagnostics.AddError("Gagal rebuild OS", err.Error())
 			return
 		}
@@ -410,7 +458,7 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	}
 
 	if changed(plan.PowerState, state.PowerState) && !plan.PowerState.IsNull() {
-		if err := r.client.NeoliteSetState(ctx, id, plan.PowerState.ValueString()); err != nil {
+		if err := r.service().SetState(ctx, id, plan.PowerState.ValueString()); err != nil {
 			resp.Diagnostics.AddError("Gagal mengubah daya VM", err.Error())
 			return
 		}
@@ -443,7 +491,7 @@ func (r *vmResource) Delete(ctx context.Context, req resource.DeleteRequest, res
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	if err := r.client.NeoliteDelete(ctx, data.ID.ValueString()); err != nil && !api.IsNotFound(err) {
+	if err := r.service().DeleteVM(ctx, data.ID.ValueString()); err != nil && !api.IsNotFound(err) {
 		resp.Diagnostics.AddError("Gagal menghapus VM", err.Error())
 	}
 }
@@ -522,7 +570,7 @@ func (r *vmResource) ready(diags *diag.Diagnostics) bool {
 func (r *vmResource) waitActive(ctx context.Context, accountID string) error {
 	_, err := api.Wait(ctx, 10*time.Second,
 		func(ctx context.Context) (api.Account, error) {
-			account, err := r.client.NeoliteAccount(ctx, accountID)
+			account, err := r.service().Account(ctx, accountID)
 			if api.IsNotFound(err) {
 				return api.Account{Status: "pending"}, nil
 			}
@@ -543,7 +591,7 @@ func (r *vmResource) waitActive(ctx context.Context, accountID string) error {
 }
 
 func (r *vmResource) refresh(ctx context.Context, data *vmModel) error {
-	account, raw, err := r.client.NeoliteAccountRaw(ctx, data.ID.ValueString())
+	account, raw, err := r.service().AccountRaw(ctx, data.ID.ValueString())
 	if err != nil {
 		return err
 	}
@@ -598,7 +646,7 @@ func (r *vmResource) refresh(ctx context.Context, data *vmModel) error {
 	data.Mem = orZero(data.Mem)
 	data.CPUs = orZero(data.CPUs)
 
-	stats, err := r.client.NeoliteVMStats(ctx, data.ID.ValueString())
+	stats, err := r.service().VMStats(ctx, data.ID.ValueString())
 	if err == nil {
 		data.Uptime = types.Int64Value(stats.Uptime.Int64())
 		data.MaxDisk = types.Int64Value(stats.MaxDisk.Int64())

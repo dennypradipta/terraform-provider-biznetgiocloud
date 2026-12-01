@@ -90,14 +90,18 @@ func (p *biznetgiocloudProvider) Configure(ctx context.Context, req provider.Con
 func (p *biznetgiocloudProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewKeypairResource,
+		NewKeypairProResource,
 		NewVMResource,
+		NewVMProResource,
 	}
 }
 
 func (p *biznetgiocloudProvider) DataSources(_ context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		NewProductsDataSource,
+		NewProductsProDataSource,
 		NewOSListDataSource,
+		NewOSListProDataSource,
 	}
 }
 
@@ -122,6 +126,22 @@ func configureClient(data any, diags *diag.Diagnostics) *api.Client {
 		return nil
 	}
 	return client(data, diags)
+}
+
+// productLine adalah nama komersial lini VM, dipakai di deskripsi dan pesan error.
+func productLine(pro bool) string {
+	if pro {
+		return "NEO Lite Pro"
+	}
+	return "NEO Lite"
+}
+
+// serviceKey adalah nama path API, dipakai untuk id internal data source.
+func serviceKey(pro bool) string {
+	if pro {
+		return "neolite-pros"
+	}
+	return "neolites"
 }
 
 func env(names ...string) string {

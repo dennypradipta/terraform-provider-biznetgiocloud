@@ -46,7 +46,9 @@ func TestResourceModelsMatchSchema(t *testing.T) {
 		schema *fwresource.SchemaResponse
 	}{
 		{"vm", NewVMResource(), vmModel{}, &fwresource.SchemaResponse{}},
+		{"vm_pro", NewVMProResource(), vmModel{}, &fwresource.SchemaResponse{}},
 		{"keypair", NewKeypairResource(), keypairModel{}, &fwresource.SchemaResponse{}},
+		{"keypair_pro", NewKeypairProResource(), keypairModel{}, &fwresource.SchemaResponse{}},
 	}
 
 	for _, tc := range cases {
@@ -77,7 +79,9 @@ func TestDataSourceModelsMatchSchema(t *testing.T) {
 		schema *datasource.SchemaResponse
 	}{
 		{"products", NewProductsDataSource(), productsModel{}, &datasource.SchemaResponse{}},
+		{"products_pro", NewProductsProDataSource(), productsModel{}, &datasource.SchemaResponse{}},
 		{"os_list", NewOSListDataSource(), osListModel{}, &datasource.SchemaResponse{}},
+		{"os_list_pro", NewOSListProDataSource(), osListModel{}, &datasource.SchemaResponse{}},
 	}
 
 	for _, tc := range cases {
@@ -119,11 +123,51 @@ func TestProviderSchemasBuild(t *testing.T) {
 		}
 	}
 
-	if len(p.Resources(ctx)) != 2 {
-		t.Errorf("jumlah resource = %d, ingin 2", len(p.Resources(ctx)))
+	resources := p.Resources(ctx)
+	if len(resources) != 4 {
+		t.Errorf("jumlah resource = %d, ingin 4", len(resources))
 	}
-	if len(p.DataSources(ctx)) != 2 {
-		t.Errorf("jumlah data source = %d, ingin 2", len(p.DataSources(ctx)))
+	dataSources := p.DataSources(ctx)
+	if len(dataSources) != 4 {
+		t.Errorf("jumlah data source = %d, ingin 4", len(dataSources))
+	}
+}
+
+func TestTypeNames(t *testing.T) {
+	ctx := context.Background()
+
+	resources := []struct {
+		factory func() fwresource.Resource
+		want    string
+	}{
+		{NewVMResource, "biznetgiocloud_neolite_vm"},
+		{NewVMProResource, "biznetgiocloud_neolite_pro_vm"},
+		{NewKeypairResource, "biznetgiocloud_neolite_keypair"},
+		{NewKeypairProResource, "biznetgiocloud_neolite_pro_keypair"},
+	}
+	for _, tc := range resources {
+		resp := &fwresource.MetadataResponse{}
+		tc.factory().Metadata(ctx, fwresource.MetadataRequest{ProviderTypeName: "biznetgiocloud"}, resp)
+		if resp.TypeName != tc.want {
+			t.Errorf("resource type = %q, ingin %q", resp.TypeName, tc.want)
+		}
+	}
+
+	dataSources := []struct {
+		factory func() datasource.DataSource
+		want    string
+	}{
+		{NewProductsDataSource, "biznetgiocloud_neolite_products"},
+		{NewProductsProDataSource, "biznetgiocloud_neolite_pro_products"},
+		{NewOSListDataSource, "biznetgiocloud_neolite_os_list"},
+		{NewOSListProDataSource, "biznetgiocloud_neolite_pro_os_list"},
+	}
+	for _, tc := range dataSources {
+		resp := &datasource.MetadataResponse{}
+		tc.factory().Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "biznetgiocloud"}, resp)
+		if resp.TypeName != tc.want {
+			t.Errorf("data source type = %q, ingin %q", resp.TypeName, tc.want)
+		}
 	}
 }
 
