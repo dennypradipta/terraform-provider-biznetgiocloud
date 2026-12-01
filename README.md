@@ -186,6 +186,24 @@ There is no acceptance test suite on purpose. Tests would create paid orders.
 The unit tests cover the client, the envelope, retries, and polling against a
 fake HTTP server.
 
+## Continuous integration
+
+The workflow file lives in `contrib/workflows/build.yml`. GitHub refuses to push
+files under `.github/workflows/` unless the token has the `workflow` scope, so it
+is not active yet. To turn it on:
+
+```bash
+gh auth refresh -s workflow
+mkdir -p .github/workflows
+cp contrib/workflows/build.yml .github/workflows/build.yml
+git add .github/workflows
+git commit -m "ci: run build, test, and goreleaser"
+git push
+```
+
+The workflow runs `go vet`, `go test`, and a `gofmt` check on every push and pull
+request. It runs GoReleaser when a `v*` tag is pushed.
+
 ## Release
 
 1. Push `main` to GitHub.
