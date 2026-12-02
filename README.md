@@ -41,6 +41,10 @@ not work on a NEO Lite Pro VM, and the other way around.
 export BIZNETGIOCLOUD_API_KEY="your-token"
 ```
 
+Save this as `main.tf` in a **new, empty directory**. Terraform reads every
+`.tf` file in the current directory as one configuration, so the file name is
+arbitrary — what matters is that all blocks live in the same directory.
+
 ```terraform
 terraform {
   required_providers {
@@ -82,7 +86,24 @@ output "ip_address" {
 }
 ```
 
-Then:
+What each block does:
+
+- `terraform { required_providers { ... } }` — declares the provider plugin and
+  the version to use. `terraform init` downloads it, and must be re-run after
+  this block changes. Keeping it in its own `versions.tf` is common.
+- `provider "biznetgiocloud" {}` — configures the provider. It is empty here
+  because the token comes from `BIZNETGIOCLOUD_API_KEY`; values set in this
+  block override environment variables.
+- `data` — read-only lookup at plan time, here the product catalog.
+- `locals` — values computed inside the configuration, here picking a
+  `product_id` from the catalog by vCPU/RAM.
+- `resource` — what Terraform creates: the SSH keypair and the VM.
+- `output` — values printed after apply, here the VM's public IP.
+
+You can split the blocks across files (`versions.tf`, `main.tf`, `outputs.tf`,
+…) without changing behaviour, as long as they stay in the same directory.
+
+Then, from that same directory:
 
 ```bash
 terraform init
