@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -83,6 +84,7 @@ type Account struct {
 
 // AccountExtras adalah field layanan yang disimpan portal di extra_details.
 type AccountExtras struct {
+	Address     string `json:"address"` // IP publik dalam notasi CIDR, mis. 139.190.97.252/21
 	Region      string `json:"region"`
 	RegionLabel string `json:"region_label"`
 	Description string `json:"description"`
@@ -108,6 +110,25 @@ type AccountInvoice struct {
 	InvoiceType string `json:"invoice_type"`
 }
 
+// UnmarshalJSON menerima bentuk last_invoice yang dipakai portal: objek,
+// tapi juga false / null / [] kalau service belum punya invoice.
+func (a *AccountInvoice) UnmarshalJSON(b []byte) error {
+	var probe any
+	if err := json.Unmarshal(b, &probe); err != nil {
+		return err
+	}
+	if _, ok := probe.(map[string]any); !ok {
+		return nil
+	}
+	type invoice AccountInvoice
+	var decoded invoice
+	if err := json.Unmarshal(b, &decoded); err != nil {
+		return err
+	}
+	*a = AccountInvoice(decoded)
+	return nil
+}
+
 // VMStats datang dari {prefix}/accounts/{id}/vm-details (Proxmox).
 type VMStats struct {
 	VMID    Num    `json:"vmid"`
@@ -122,9 +143,19 @@ type VMStats struct {
 
 // Keypair adalah SSH key di pool satu lini produk.
 type Keypair struct {
-	KeypairID Num    `json:"keypair_id"`
-	Name      string `json:"name"`
-	PublicKey string `json:"public_key"`
+	KeypairID   Num    `json:"keypair_id"`
+	NeosshkeyID Num    `json:"neosshkey_id"`
+	Name        string `json:"name"`
+	PublicKey   string `json:"public_key"`
+}
+
+// ID mengambil keypair_id dari response create (keypair_id) maupun dari
+// endpoint lain yang memakai neosshkey_id.
+func (k Keypair) ID() Num {
+	if k.KeypairID.Bool() {
+		return k.KeypairID
+	}
+	return k.NeosshkeyID
 }
 
 // CreateVMRequest adalah body POST {prefix}.
@@ -222,8 +253,8 @@ func (s *Service) KeypairCreate(ctx context.Context, name string) (Keypair, []by
 	if err != nil {
 		return Keypair{}, raw, err
 	}
-	if out.KeypairID == 0 {
-		return out, raw, fmt.Errorf("biznetgio: response create keypair tanpa keypair_id: %s", raw)
+	if !out.ID().Bool() {
+		return out, raw, fmt.Errorf("biznetgio: response create keypair tanpa keypair_id/neosshkey_id: %s", Redact(raw))
 	}
 	return out, raw, nil
 }

@@ -46,7 +46,13 @@ func New(baseURL, token string, timeout time.Duration) *Client {
 	return &Client{
 		BaseURL: strings.TrimRight(baseURL, "/"),
 		Token:   token,
-		HTTP:    &http.Client{Timeout: timeout},
+		HTTP: &http.Client{
+			Timeout: timeout,
+			Transport: &http.Transport{
+				// Default-nya 10 detik, terlalu pendek buat portal ini.
+				TLSHandshakeTimeout: timeout,
+			},
+		},
 	}
 }
 
@@ -131,6 +137,12 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) ([]by
 		}
 		raw, status, err := c.send(ctx, method, path, body)
 		if err != nil {
+			// GET aman diulang (timeout TLS/Reset sering terjadi). POST/PUT/
+			// DELETE sengaja tidak: order bisa dobel kalau request masuk tapi
+			// response-nya yang hilang.
+			if method == http.MethodGet && attempt < maxAttempts {
+				continue
+			}
 			return nil, err
 		}
 		if status >= 200 && status <= 299 {

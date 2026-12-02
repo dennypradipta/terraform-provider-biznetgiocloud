@@ -112,8 +112,8 @@ func (r *keypairResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	data.ID = types.StringValue(keypair.KeypairID.String())
-	data.KeypairID = types.Int64Value(keypair.KeypairID.Int64())
+	data.ID = types.StringValue(keypair.ID().String())
+	data.KeypairID = types.Int64Value(keypair.ID().Int64())
 	data.PublicKey = types.StringValue(firstKnown(keypair.PublicKey, raw, "public_key", "pubkey"))
 	private := firstKnown("", raw, privateKeys...)
 	if private == "" {
@@ -142,7 +142,7 @@ func (r *keypairResource) Read(ctx context.Context, req resource.ReadRequest, re
 	}
 
 	for _, k := range keypairs {
-		if k.KeypairID.Int64() != data.KeypairID.ValueInt64() {
+		if k.ID().Int64() != data.KeypairID.ValueInt64() {
 			continue
 		}
 		data.Name = types.StringValue(k.Name)

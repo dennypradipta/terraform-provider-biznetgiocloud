@@ -388,14 +388,7 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	id := state.ID.ValueString()
 	data := state
 
-	// Field create-only disalin supaya state cocok dengan config (mis.
-	// setelah import, nilainya belum ada di state).
-	data.SSHUser = plan.SSHUser
-	data.ConsolePassword = plan.ConsolePassword
-	data.Cycle = plan.Cycle
-	data.SelectOS = plan.SelectOS
-	data.PromoCode = plan.PromoCode
-	data.Timeouts = plan.Timeouts
+	copyCreateOnlyFields(&data, &plan)
 
 	if changed(plan.VMName, state.VMName) {
 		if err := r.service().Rename(ctx, id, plan.VMName.ValueString()); err != nil {
@@ -473,6 +466,20 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
+// copyCreateOnlyFields menyalin field yang cuma dipakai saat order dari plan
+// ke state. Portal tidak mengembalikannya, jadi setelah import/update nilainya
+// harus diambil dari config supaya state konsisten dengan plan.
+func copyCreateOnlyFields(data, plan *vmModel) {
+	data.SSHUser = plan.SSHUser
+	data.ConsolePassword = plan.ConsolePassword
+	data.Cycle = plan.Cycle
+	data.SelectOS = plan.SelectOS
+	data.PromoCode = plan.PromoCode
+	data.Description = plan.Description
+	data.PayWithCreditCard = plan.PayWithCreditCard
+	data.Timeouts = plan.Timeouts
+}
+
 func (r *vmResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var data vmModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -531,7 +538,9 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 		{"ssh_and_console_user", state.SSHUser, config.SSHUser},
 		{"console_password", state.ConsolePassword, config.ConsolePassword},
 		{"promocode", state.PromoCode, config.PromoCode},
-		{"description", state.Description, config.Description},
+		// description sengaja tidak dicegah: portal menimpanya dengan ringkasan
+		// spesifikasi (mis. "2,4,60,1") saat order, jadi state hasil import
+		// pasti berbeda dari config. Update menyamakannya tanpa memanggil API.
 	}
 	for _, field := range immutable {
 		if field.state.IsNull() || field.config.IsNull() || field.config.IsUnknown() {
@@ -598,7 +607,7 @@ func (r *vmResource) refresh(ctx context.Context, data *vmModel) error {
 
 	data.Status = types.StringValue(account.Status)
 	data.Domain = types.StringValue(account.Domain)
-	data.IPAddress = types.StringValue(ipAddress(account.Domain))
+	data.IPAddress = types.StringValue(ipAddress(account.Domain, account.Extra.Address))
 	data.NextDue = types.StringValue(account.NextDue)
 	data.RecurringAmount = types.Int64Value(account.RecurringAmount.Int64())
 	data.BillingCycle = types.StringValue(account.BillingCycle)
@@ -666,9 +675,17 @@ func orZero(v types.Int64) types.Int64 {
 	return v
 }
 
-func ipAddress(domain string) string {
-	if ip := net.ParseIP(strings.TrimSpace(domain)); ip != nil {
-		return ip.String()
+// ipAddress mengambil IP dari domain kalau ada, selain itu dari extra_details.address
+// yang berisi notasi CIDR. Portal sering mengirim domain kosong tapi address ada.
+func ipAddress(domain, address string) string {
+	for _, candidate := range []string{domain, address} {
+		candidate = strings.TrimSpace(candidate)
+		if ip := net.ParseIP(candidate); ip != nil {
+			return ip.String()
+		}
+		if ip, _, err := net.ParseCIDR(candidate); err == nil {
+			return ip.String()
+		}
 	}
 	return ""
 }

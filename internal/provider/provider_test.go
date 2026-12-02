@@ -172,14 +172,21 @@ func TestTypeNames(t *testing.T) {
 }
 
 func TestIPAddress(t *testing.T) {
-	if got := ipAddress("203.0.113.7"); got != "203.0.113.7" {
-		t.Errorf("ipAddress = %q", got)
-	}
-	if got := ipAddress("vm-740.example.com"); got != "" {
-		t.Errorf("ipAddress hostname = %q, ingin kosong", got)
-	}
-	if got := ipAddress(" 10.10.0.5 "); got != "10.10.0.5" {
-		t.Errorf("ipAddress dengan spasi = %q", got)
+	for _, tc := range []struct {
+		domain  string
+		address string
+		want    string
+	}{
+		{domain: "203.0.113.7", want: "203.0.113.7"},
+		{domain: "vm-740.example.com", want: ""},
+		{domain: " 10.10.0.5 ", want: "10.10.0.5"},
+		{domain: "", address: "139.190.97.252/21", want: "139.190.97.252"},
+		{domain: "", address: " 139.190.98.5/21 ", want: "139.190.98.5"},
+		{domain: "203.0.113.7", address: "139.190.97.252/21", want: "203.0.113.7"},
+	} {
+		if got := ipAddress(tc.domain, tc.address); got != tc.want {
+			t.Errorf("ipAddress(%q, %q) = %q, ingin %q", tc.domain, tc.address, got, tc.want)
+		}
 	}
 }
 
