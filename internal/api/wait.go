@@ -6,20 +6,20 @@ import (
 	"time"
 )
 
-// State hasil klasifikasi objek yang sedang di-poll.
+// State is the result of classifying an object being polled.
 type State int
 
 const (
-	// Pending berarti kondisi belum final, poll lagi.
+	// Pending means the condition is not final yet; poll again.
 	Pending State = iota
-	// Ready berarti objek sudah bisa dipakai.
+	// Ready means the object can be used.
 	Ready
-	// Failed berarti menunggu lagi tidak ada gunanya.
+	// Failed means further waiting is useless.
 	Failed
 )
 
-// Wait mem-poll get sampai classify mengembalikan Ready atau Failed.
-// Batas waktunya mengikuti ctx; every=0 berarti 5 detik.
+// Wait polls get until classify returns Ready or Failed.
+// The deadline follows ctx; every=0 means 5 seconds.
 func Wait[T any](
 	ctx context.Context,
 	every time.Duration,
@@ -40,11 +40,11 @@ func Wait[T any](
 		case Ready:
 			return v, nil
 		case Failed:
-			return zero, fmt.Errorf("biznetgio: berhenti di state %q", label)
+			return zero, fmt.Errorf("biznetgio: stopped in state %q", label)
 		}
 		select {
 		case <-ctx.Done():
-			return zero, fmt.Errorf("biznetgio: timeout menunggu siap: %w", ctx.Err())
+			return zero, fmt.Errorf("biznetgio: timed out waiting for ready: %w", ctx.Err())
 		case <-time.After(every):
 		}
 	}

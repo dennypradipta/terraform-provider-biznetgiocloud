@@ -26,7 +26,7 @@ type providerModel struct {
 	Timeout types.Int64  `tfsdk:"timeout"`
 }
 
-// New mengembalikan factory provider. version diisi dari build flag.
+// New returns the provider factory. version is set by the build flag.
 func New(version string) func() provider.Provider {
 	return func() provider.Provider {
 		return &biznetgiocloudProvider{version: version}
@@ -40,20 +40,20 @@ func (p *biznetgiocloudProvider) Metadata(_ context.Context, _ provider.Metadata
 
 func (p *biznetgiocloudProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Provider untuk Biznet GIO (NEO Lite, dan nanti produk lain) lewat Portal API.",
+		MarkdownDescription: "Unofficial provider for Biznet GIO (NEO Lite, and other products later) through the Portal API. It is not affiliated with PT Biznet Gio Nusantara.",
 		Attributes: map[string]schema.Attribute{
 			"api_key": schema.StringAttribute{
 				Optional:            true,
 				Sensitive:           true,
-				MarkdownDescription: "Token portal. Bisa juga dari `BIZNETGIOCLOUD_API_KEY` atau `BIZNETGIO_API_KEY`.",
+				MarkdownDescription: "Portal token. It can also come from `BIZNETGIOCLOUD_API_KEY` or `BIZNETGIO_API_KEY`.",
 			},
 			"base_url": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Default `https://api.portal.biznetgio.com/v1`.",
+				MarkdownDescription: "Default is `https://api.portal.biznetgio.com/v1`.",
 			},
 			"timeout": schema.Int64Attribute{
 				Optional:            true,
-				MarkdownDescription: "Timeout HTTP per request dalam detik. Default 30.",
+				MarkdownDescription: "HTTP timeout per request in seconds. Default is 30.",
 			},
 		},
 	}
@@ -69,8 +69,8 @@ func (p *biznetgiocloudProvider) Configure(ctx context.Context, req provider.Con
 	token := firstNonEmpty(cfg.APIKey.ValueString(), env("BIZNETGIOCLOUD_API_KEY", "BIZNETGIO_API_KEY"))
 	if token == "" {
 		resp.Diagnostics.AddError(
-			"API key kosong",
-			"Set atribut api_key atau env BIZNETGIOCLOUD_API_KEY.",
+			"API key is empty",
+			"Set the api_key attribute or the BIZNETGIOCLOUD_API_KEY environment variable.",
 		)
 		return
 	}
@@ -105,22 +105,22 @@ func (p *biznetgiocloudProvider) DataSources(_ context.Context) []func() datasou
 	}
 }
 
-// client ambil *api.Client dari ProviderData dengan pesan error yang jelas.
+// client gets *api.Client from ProviderData with a clear error message.
 func client(data any, diags *diag.Diagnostics) *api.Client {
 	client, ok := data.(*api.Client)
 	if !ok {
 		diags.AddError(
-			"Provider belum siap",
-			"Terraform memanggil resource/data source sebelum provider di.Configure.",
+			"Provider is not ready",
+			"Terraform called a resource or data source before the provider was configured.",
 		)
 		return nil
 	}
 	return client
 }
 
-// client mengembalikan *api.Client dari ProviderData dengan pesan error yang
-// jelas. configureClient dipakai resource.Configure, yang boleh dipanggil
-// sebelum provider dikonfigurasi.
+// configureClient returns *api.Client from ProviderData with a clear error
+// message. Resource Configure methods use it, and they may run before the
+// provider is configured.
 func configureClient(data any, diags *diag.Diagnostics) *api.Client {
 	if data == nil {
 		return nil
@@ -128,7 +128,7 @@ func configureClient(data any, diags *diag.Diagnostics) *api.Client {
 	return client(data, diags)
 }
 
-// productLine adalah nama komersial lini VM, dipakai di deskripsi dan pesan error.
+// productLine is the commercial name of a VM product line. It is used in descriptions and error messages.
 func productLine(pro bool) string {
 	if pro {
 		return "NEO Lite Pro"
@@ -136,7 +136,7 @@ func productLine(pro bool) string {
 	return "NEO Lite"
 }
 
-// serviceKey adalah nama path API, dipakai untuk id internal data source.
+// serviceKey is the API path name. It is used for internal data source IDs.
 func serviceKey(pro bool) string {
 	if pro {
 		return "neolite-pros"

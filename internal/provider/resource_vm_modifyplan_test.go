@@ -10,8 +10,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// testVMRaw membuat nilai tfsdk lengkap dengan semua atribut null, kecuali
-// override yang diberikan. Dipakai untuk menguji ModifyPlan tanpa state asli.
+// testVMRaw builds a complete tfsdk value with all attributes null, except
+// the given overrides. It is used to test ModifyPlan without real state.
 func testVMRaw(ctx context.Context, schema resourceschema.Schema, overrides map[string]string) tftypes.Value {
 	typ := schema.Type().TerraformType(ctx).(tftypes.Object)
 	values := make(map[string]tftypes.Value, len(typ.AttributeTypes))
@@ -41,7 +41,7 @@ func TestModifyPlanAllowsImportedDescription(t *testing.T) {
 			Schema: schemaResp.Schema,
 		},
 		Config: tfsdk.Config{
-			Raw:    testVMRaw(ctx, schemaResp.Schema, map[string]string{"description": "Database primer"}),
+			Raw:    testVMRaw(ctx, schemaResp.Schema, map[string]string{"description": "Primary database"}),
 			Schema: schemaResp.Schema,
 		},
 	}
@@ -49,6 +49,6 @@ func TestModifyPlanAllowsImportedDescription(t *testing.T) {
 	modifier.ModifyPlan(ctx, req, resp)
 
 	if resp.Diagnostics.HasError() {
-		t.Fatalf("ModifyPlan menolak description hasil import: %v", resp.Diagnostics.Errors())
+		t.Fatalf("ModifyPlan rejected the imported description: %v", resp.Diagnostics.Errors())
 	}
 }

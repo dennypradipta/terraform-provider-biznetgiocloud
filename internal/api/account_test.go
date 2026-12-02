@@ -34,13 +34,13 @@ func TestAccountLastInvoiceAcceptsSeveralShapes(t *testing.T) {
 				t.Fatalf("Account: %v", err)
 			}
 			if got.Status != "Active" {
-				t.Errorf("status = %q, ingin Active", got.Status)
+				t.Errorf("status = %q, want Active", got.Status)
 			}
 			if id := got.LastInvoice.ID.Int64(); id != tc.wantID {
-				t.Errorf("last_invoice.id = %d, ingin %d", id, tc.wantID)
+				t.Errorf("last_invoice.id = %d, want %d", id, tc.wantID)
 			}
 			if status := got.LastInvoice.Status; status != tc.wantStatus {
-				t.Errorf("last_invoice.status = %q, ingin %q", status, tc.wantStatus)
+				t.Errorf("last_invoice.status = %q, want %q", status, tc.wantStatus)
 			}
 		})
 	}

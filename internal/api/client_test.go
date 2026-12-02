@@ -16,12 +16,12 @@ func newTestServer(t *testing.T, handler http.HandlerFunc) (*Client, *httptest.S
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return New(server.URL, "token-maujud", time.Second), server
+	return New(server.URL, "token-exists", time.Second), server
 }
 
 func TestDoUnwrapsEnvelope(t *testing.T) {
 	c, _ := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if got := r.Header.Get("x-token"); got != "token-maujud" {
+		if got := r.Header.Get("x-token"); got != "token-exists" {
 			t.Errorf("header x-token = %q", got)
 		}
 		io.WriteString(w, `{"success":true,"code":200,"data":[{"product_id":"740","name":"MS 4.2","options":{"cores":"2","memory":"4096"}}]}`)
@@ -32,13 +32,13 @@ func TestDoUnwrapsEnvelope(t *testing.T) {
 		t.Fatalf("NeoliteProducts: %v", err)
 	}
 	if len(products) != 1 {
-		t.Fatalf("produk = %d, ingin 1", len(products))
+		t.Fatalf("products = %d, want 1", len(products))
 	}
 	if got := products[0].ProductID.Int64(); got != 740 {
-		t.Errorf("product_id = %d, ingin 740", got)
+		t.Errorf("product_id = %d, want 740", got)
 	}
 	if got := products[0].Options.Memory.Int64(); got != 4096 {
-		t.Errorf("memory = %d, ingin 4096", got)
+		t.Errorf("memory = %d, want 4096", got)
 	}
 }
 
@@ -59,15 +59,15 @@ func TestDoAcceptsBareArray(t *testing.T) {
 func TestSuccessFalseIsError(t *testing.T) {
 	c, _ := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		io.WriteString(w, `{"success":false,"code":400,"message":"kuota habis"}`)
+		io.WriteString(w, `{"success":false,"code":400,"message":"quota exceeded"}`)
 	})
 
 	_, err := c.Neolite().Products(context.Background())
 	if err == nil {
-		t.Fatal("ingin error, dapat nil")
+		t.Fatal("want error, got nil")
 	}
-	if !strings.Contains(err.Error(), "kuota habis") {
-		t.Errorf("pesan error = %q, ingin memuat message envelope", err)
+	if !strings.Contains(err.Error(), "quota exceeded") {
+		t.Errorf("error message = %q, want it to contain the envelope message", err)
 	}
 }
 
@@ -90,7 +90,7 @@ func TestRetriesServerError(t *testing.T) {
 		t.Errorf("account_id = %q", account.AccountID)
 	}
 	if calls != 3 {
-		t.Errorf("jumlah request = %d, ingin 3 (retry sampai sukses)", calls)
+		t.Errorf("request count = %d, want 3 (retry until success)", calls)
 	}
 }
 
@@ -102,18 +102,18 @@ func TestNotFoundClassification(t *testing.T) {
 
 	_, err := c.Neolite().Account(context.Background(), "1")
 	if !IsNotFound(err) {
-		t.Fatalf("IsNotFound(%v) = false, ingin true", err)
+		t.Fatalf("IsNotFound(%v) = false, want true", err)
 	}
 }
 
 func TestNotFoundInsideEnvelope(t *testing.T) {
 	c, _ := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
-		io.WriteString(w, `{"success":false,"code":404,"message":"account tidak ada"}`)
+		io.WriteString(w, `{"success":false,"code":404,"message":"account not found"}`)
 	})
 
 	_, err := c.Neolite().Account(context.Background(), "1")
 	if !IsNotFound(err) {
-		t.Fatalf("IsNotFound(%v) = false, ingin true untuk code 404 di envelope", err)
+		t.Fatalf("IsNotFound(%v) = false, want true for code 404 in the envelope", err)
 	}
 }
 
@@ -121,7 +121,7 @@ func TestCreateVMRequestBody(t *testing.T) {
 	var body map[string]any
 	c, _ := newTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/neolites" {
-			t.Errorf("request %s %s, ingin POST /neolites", r.Method, r.URL.Path)
+			t.Errorf("request %s %s, want POST /neolites", r.Method, r.URL.Path)
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		io.WriteString(w, `{"success":true,"data":{"account_id":"77","order_id":"INV-77"}}`)
@@ -134,7 +134,7 @@ func TestCreateVMRequestBody(t *testing.T) {
 		KeypairID:       12,
 		VMName:          "rlwn-proxy",
 		SSHUser:         "rlwnadmin",
-		ConsolePassword: "Rahasia123",
+		ConsolePassword: "Secret123",
 		PayWithCC:       YesNo(true),
 	})
 	if err != nil {
@@ -144,10 +144,10 @@ func TestCreateVMRequestBody(t *testing.T) {
 		t.Errorf("order = %+v", order)
 	}
 	if productID, ok := body["product_id"].(float64); !ok || productID != 740 {
-		t.Errorf("product_id dikirim sebagai %T %v, ingin angka 740", body["product_id"], body["product_id"])
+		t.Errorf("product_id sent as %T %v, want number 740", body["product_id"], body["product_id"])
 	}
 	if body["pay_invoice_with_cc"] != "yes" {
-		t.Errorf("pay_invoice_with_cc = %v, ingin \"yes\"", body["pay_invoice_with_cc"])
+		t.Errorf("pay_invoice_with_cc = %v, want \"yes\"", body["pay_invoice_with_cc"])
 	}
 }
 
@@ -177,20 +177,20 @@ func TestWaitUntilReady(t *testing.T) {
 		t.Fatalf("Wait: %v", err)
 	}
 	if !account.ReadyForUse() {
-		t.Errorf("account = %+v, ingin aktif", account)
+		t.Errorf("account = %+v, want active", account)
 	}
 }
 
 func TestRedactMasksSecrets(t *testing.T) {
-	out := Redact([]byte(`{"ciuser":"admin","cipassword":"rahasia","extra_details":{"neosshkey_id":12},"token":"abc"}`))
+	out := Redact([]byte(`{"ciuser":"admin","cipassword":"secret","extra_details":{"neosshkey_id":12},"token":"abc"}`))
 	if !strings.Contains(out, `"cipassword":"***"`) {
-		t.Errorf("cipassword tidak di-mask: %s", out)
+		t.Errorf("cipassword was not masked: %s", out)
 	}
-	if strings.Contains(out, "rahasia") || strings.Contains(out, "\"abc\"") {
-		t.Errorf("masih ada nilai rahasia: %s", out)
+	if strings.Contains(out, "secret") || strings.Contains(out, "\"abc\"") {
+		t.Errorf("secret value still present: %s", out)
 	}
 	if !strings.Contains(out, `"neosshkey_id":12`) {
-		t.Errorf("keypair id ikut ter-mask: %s", out)
+		t.Errorf("keypair id was masked too: %s", out)
 	}
 }
 
@@ -231,7 +231,7 @@ func TestLiteAndProUseDifferentPaths(t *testing.T) {
 		"GET /neolite-pros/products", "GET /neolite-pros/products/746/oss", "POST /neolite-pros/keypairs/", "POST /neolite-pros",
 	}
 	if !reflect.DeepEqual(seen, want) {
-		t.Errorf("paths salah:\n got %v\nwant %v", seen, want)
+		t.Errorf("wrong paths:\n got %v\nwant %v", seen, want)
 	}
 }
 
@@ -248,7 +248,7 @@ func TestProUsesSamePayloadFields(t *testing.T) {
 		SelectOS:        "rocky-9",
 		KeypairID:       12,
 		SSHUser:         "rlwnadmin",
-		ConsolePassword: "Rahasia123",
+		ConsolePassword: "Secret123",
 		PayWithCC:       YesNo(false),
 	}); err != nil {
 		t.Fatalf("CreateVM pro: %v", err)
@@ -256,10 +256,10 @@ func TestProUsesSamePayloadFields(t *testing.T) {
 
 	for _, key := range []string{"product_id", "cycle", "select_os", "keypair_id", "ssh_and_console_user", "console_password", "pay_invoice_with_cc"} {
 		if body[key] == nil || body[key] == "" {
-			t.Errorf("field %q kosong di body pro: %v", key, body)
+			t.Errorf("field %q is empty in pro body: %v", key, body)
 		}
 	}
 	if body["pay_invoice_with_cc"] != "no" {
-		t.Errorf("pay_invoice_with_cc = %v, ingin \"no\"", body["pay_invoice_with_cc"])
+		t.Errorf("pay_invoice_with_cc = %v, want \"no\"", body["pay_invoice_with_cc"])
 	}
 }

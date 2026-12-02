@@ -1,7 +1,7 @@
 ---
 page_title: "Biznet GIO Cloud Provider"
 description: |-
-  Terraform provider for Biznet GIO (NEO Lite for now) through the Portal API.
+  Unofficial Terraform provider for Biznet GIO (NEO Lite for now) through the Portal API.
 ---
 
 # Biznet GIO Cloud Provider
@@ -9,8 +9,9 @@ description: |-
 Manage Biznet GIO services through the Portal API
 (`https://api.portal.biznetgio.com/v1`). One token works for every product.
 
--> This provider is not affiliated with PT Biznet Gio Nusantara. Every create and
-upgrade is a real paid order. The API has no dry-run mode.
+-> **Unofficial provider.** It is not built, maintained, or endorsed by
+PT Biznet Gio Nusantara. Every create and upgrade is a real paid order. The API
+has no dry-run mode.
 
 ## Example
 

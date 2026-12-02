@@ -44,7 +44,7 @@ type productBilling struct {
 
 func NewProductsDataSource() datasource.DataSource { return &productsDataSource{} }
 
-// NewProductsProDataSource adalah katalog NEO Lite Pro.
+// NewProductsProDataSource is the NEO Lite Pro catalog.
 func NewProductsProDataSource() datasource.DataSource { return &productsDataSource{pro: true} }
 
 func (d *productsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -58,33 +58,33 @@ func (d *productsDataSource) Metadata(_ context.Context, req datasource.Metadata
 func (d *productsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	line := productLine(d.pro)
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Daftar paket " + line + " di akun ini, lengkap dengan spek dan harga per siklus.",
+		MarkdownDescription: "List of " + line + " packages in this account, with specs and prices per cycle.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Id tetap data source ini.",
+				MarkdownDescription: "Fixed ID for this data source.",
 			},
 			"products": schema.ListNestedAttribute{
 				Computed:            true,
-				MarkdownDescription: "Paket yang tersedia, terurut `product_id`.",
+				MarkdownDescription: "Available packages, sorted by `product_id`.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"product_id":      schema.Int64Attribute{Computed: true, MarkdownDescription: "Id paket, dipakai resource VM " + line + "."},
-						"name":            schema.StringAttribute{Computed: true, MarkdownDescription: "Label paket, mis. `MS 4.2`."},
-						"description":     schema.StringAttribute{Computed: true, MarkdownDescription: "Deskripsi paket."},
-						"category_id":     schema.Int64Attribute{Computed: true, MarkdownDescription: "Id kategori."},
-						"category_name":   schema.StringAttribute{Computed: true, MarkdownDescription: "Nama kategori."},
-						"cores":           schema.Int64Attribute{Computed: true, MarkdownDescription: "Jumlah vCPU."},
-						"memory":          schema.Int64Attribute{Computed: true, MarkdownDescription: "RAM dalam MB."},
-						"allow_downgrade": schema.BoolAttribute{Computed: true, MarkdownDescription: "Apakah downgrade paket dibolehkan."},
+						"product_id":      schema.Int64Attribute{Computed: true, MarkdownDescription: "Package ID, used by the " + line + " VM resource."},
+						"name":            schema.StringAttribute{Computed: true, MarkdownDescription: "Package label, e.g. `MS 4.2`."},
+						"description":     schema.StringAttribute{Computed: true, MarkdownDescription: "Package description."},
+						"category_id":     schema.Int64Attribute{Computed: true, MarkdownDescription: "Category ID."},
+						"category_name":   schema.StringAttribute{Computed: true, MarkdownDescription: "Category name."},
+						"cores":           schema.Int64Attribute{Computed: true, MarkdownDescription: "Number of vCPUs."},
+						"memory":          schema.Int64Attribute{Computed: true, MarkdownDescription: "RAM in MB."},
+						"allow_downgrade": schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether a package downgrade is allowed."},
 						"billing": schema.ListNestedAttribute{
 							Computed:            true,
-							MarkdownDescription: "Harga per siklus billing.",
+							MarkdownDescription: "Price for each billing cycle.",
 							NestedObject: schema.NestedAttributeObject{
 								Attributes: map[string]schema.Attribute{
-									"label": schema.StringAttribute{Computed: true, MarkdownDescription: "Label siklus, mis. Bulanan."},
-									"cycle": schema.StringAttribute{Computed: true, MarkdownDescription: "Kode siklus: m, a, q, s, b, t, p4, p5."},
-									"price": schema.Int64Attribute{Computed: true, MarkdownDescription: "Harga dalam rupiah."},
+									"label": schema.StringAttribute{Computed: true, MarkdownDescription: "Cycle label, e.g. Monthly."},
+									"cycle": schema.StringAttribute{Computed: true, MarkdownDescription: "Cycle code: m, a, q, s, b, t, p4, p5."},
+									"price": schema.Int64Attribute{Computed: true, MarkdownDescription: "Price in rupiah."},
 								},
 							},
 						},
@@ -101,13 +101,13 @@ func (d *productsDataSource) Configure(_ context.Context, req datasource.Configu
 
 func (d *productsDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	if d.client == nil {
-		resp.Diagnostics.AddError("Provider belum terkonfigurasi", "Data source dipanggil sebelum api_key tersedia.")
+		resp.Diagnostics.AddError("Provider is not configured", "The data source was called before api_key was available.")
 		return
 	}
 
 	products, err := d.service().Products(ctx)
 	if err != nil {
-		resp.Diagnostics.AddError("Gagal membaca paket "+productLine(d.pro), err.Error())
+		resp.Diagnostics.AddError("Failed to read packages for "+productLine(d.pro), err.Error())
 		return
 	}
 

@@ -36,7 +36,7 @@ type osModel struct {
 
 func NewOSListDataSource() datasource.DataSource { return &osListDataSource{} }
 
-// NewOSListProDataSource adalah daftar OS untuk paket NEO Lite Pro.
+// NewOSListProDataSource lists the OS templates for NEO Lite Pro packages.
 func NewOSListProDataSource() datasource.DataSource { return &osListDataSource{pro: true} }
 
 func (d *osListDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -50,26 +50,26 @@ func (d *osListDataSource) Metadata(_ context.Context, req datasource.MetadataRe
 func (d *osListDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	line := productLine(d.pro)
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Template OS yang tersedia untuk satu paket " + line + ". Nilai `name` dipakai sebagai `select_os`.",
+		MarkdownDescription: "OS templates available for one " + line + " package. The `name` value is used as `select_os`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Id tetap data source ini.",
+				MarkdownDescription: "Fixed ID for this data source.",
 			},
 			"product_id": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "Paket yang ditanyakan, dari data source katalog " + line + ".",
+				MarkdownDescription: "The package to look up, from the " + line + " catalog data source.",
 			},
 			"oss": schema.ListNestedAttribute{
 				Computed:            true,
-				MarkdownDescription: "Daftar template OS.",
+				MarkdownDescription: "List of OS templates.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"name":   schema.StringAttribute{Computed: true, MarkdownDescription: "String yang dikirim sebagai `select_os`."},
-						"vmid":   schema.Int64Attribute{Computed: true, MarkdownDescription: "Id template Proxmox."},
-						"node":   schema.StringAttribute{Computed: true, MarkdownDescription: "Node penyimpan template."},
-						"maxmem": schema.Int64Attribute{Computed: true, MarkdownDescription: "Batas RAM template (MB)."},
-						"maxcpu": schema.Int64Attribute{Computed: true, MarkdownDescription: "Batas CPU template."},
+						"name":   schema.StringAttribute{Computed: true, MarkdownDescription: "String sent as `select_os`."},
+						"vmid":   schema.Int64Attribute{Computed: true, MarkdownDescription: "Proxmox template ID."},
+						"node":   schema.StringAttribute{Computed: true, MarkdownDescription: "Node that stores the template."},
+						"maxmem": schema.Int64Attribute{Computed: true, MarkdownDescription: "Template RAM limit (MB)."},
+						"maxcpu": schema.Int64Attribute{Computed: true, MarkdownDescription: "Template CPU limit."},
 					},
 				},
 			},
@@ -83,7 +83,7 @@ func (d *osListDataSource) Configure(_ context.Context, req datasource.Configure
 
 func (d *osListDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	if d.client == nil {
-		resp.Diagnostics.AddError("Provider belum terkonfigurasi", "Data source dipanggil sebelum api_key tersedia.")
+		resp.Diagnostics.AddError("Provider is not configured", "The data source was called before api_key was available.")
 		return
 	}
 
@@ -95,7 +95,7 @@ func (d *osListDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 
 	images, err := d.service().OSList(ctx, data.ProductID.ValueInt64())
 	if err != nil {
-		resp.Diagnostics.AddError("Gagal membaca daftar OS "+productLine(d.pro), err.Error())
+		resp.Diagnostics.AddError("Failed to read OS list for "+productLine(d.pro), err.Error())
 		return
 	}
 

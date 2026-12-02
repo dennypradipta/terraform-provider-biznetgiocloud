@@ -13,6 +13,6 @@ func TestCopyCreateOnlyFieldsKeepsPayWithCreditCard(t *testing.T) {
 	copyCreateOnlyFields(&state, &plan)
 
 	if state.PayWithCreditCard.IsNull() || !state.PayWithCreditCard.ValueBool() {
-		t.Errorf("pay_with_credit_card di state = %v, ingin true", state.PayWithCreditCard)
+		t.Errorf("pay_with_credit_card in state = %v, want true", state.PayWithCreditCard)
 	}
 }

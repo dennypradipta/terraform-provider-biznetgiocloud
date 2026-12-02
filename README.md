@@ -1,4 +1,4 @@
-# Terraform provider for Biznet GIO Cloud
+# Terraform provider for Biznet GIO Cloud (unofficial)
 
 Manage Biznet GIO services with Terraform. This provider talks to the
 [Biznet GIO Portal API](https://api.portal.biznetgio.com/v1/docs).
@@ -6,7 +6,8 @@ Manage Biznet GIO services with Terraform. This provider talks to the
 **Important:** every create and every upgrade makes a **real paid order** on your
 account. The API has no dry-run mode. Read [Costs](#costs) before you run `apply`.
 
-This project is not affiliated with PT Biznet Gio Nusantara.
+**Unofficial.** This provider is not built, maintained, or endorsed by
+PT Biznet Gio Nusantara. Use it at your own risk.
 
 ## What works today
 

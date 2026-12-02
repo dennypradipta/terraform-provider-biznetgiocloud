@@ -11,7 +11,7 @@ import (
 func dropConnection(w http.ResponseWriter) {
 	hj, ok := w.(http.Hijacker)
 	if !ok {
-		panic("server tidak mendukung hijack")
+		panic("server does not support hijack")
 	}
 	conn, _, err := hj.Hijack()
 	if err != nil {
@@ -36,10 +36,10 @@ func TestGetRetriesTransportError(t *testing.T) {
 		t.Fatalf("Products: %v", err)
 	}
 	if len(products) != 1 {
-		t.Fatalf("products = %d, ingin 1", len(products))
+		t.Fatalf("products = %d, want 1", len(products))
 	}
 	if calls != 2 {
-		t.Errorf("request = %d, ingin 2 (satu retry)", calls)
+		t.Errorf("request count = %d, want 2 (one retry)", calls)
 	}
 }
 
@@ -51,10 +51,10 @@ func TestCreateDoesNotRetryTransportError(t *testing.T) {
 	})
 
 	if _, _, err := c.Neolite().KeypairCreate(context.Background(), "rlwn"); err == nil {
-		t.Fatal("ingin error, dapat nil")
+		t.Fatal("want error, got nil")
 	}
 	if calls != 1 {
-		t.Errorf("POST keypair dikirim %d kali, ingin 1 (jangan order dobel)", calls)
+		t.Errorf("POST keypair sent %d times, want 1 (no duplicate order)", calls)
 	}
 }
 
@@ -62,9 +62,9 @@ func TestTLSHandshakeTimeoutFollowsConfig(t *testing.T) {
 	c := New("", "token", 90*time.Second)
 	transport, ok := c.HTTP.Transport.(*http.Transport)
 	if !ok {
-		t.Fatalf("transport = %T, ingin *http.Transport", c.HTTP.Transport)
+		t.Fatalf("transport = %T, want *http.Transport", c.HTTP.Transport)
 	}
 	if got := transport.TLSHandshakeTimeout; got != 90*time.Second {
-		t.Errorf("TLSHandshakeTimeout = %s, ingin 90s", got)
+		t.Errorf("TLSHandshakeTimeout = %s, want 90s", got)
 	}
 }

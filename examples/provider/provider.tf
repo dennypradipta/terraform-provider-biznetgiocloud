@@ -1,3 +1,3 @@
 provider "biznetgiocloud" {
-  # api_key diambil dari BIZNETGIOCLOUD_API_KEY (atau BIZNETGIO_API_KEY)
+  # api_key can come from BIZNETGIOCLOUD_API_KEY (or BIZNETGIO_API_KEY)
 }

@@ -1,10 +1,10 @@
-// Package api adalah client HTTP kecil untuk Biznet GIO Portal API.
+// Package api is a small HTTP client for the Biznet GIO Portal API.
 //
-// Dua hal yang bikin paket ini berbeda dari sekadar rest client:
-//   - response dibungkus envelope {success, code, message, data}, dan beberapa
-//     endpoint mengembalikan array/object telanjang tanpa envelope;
-//   - id dan angka dikirim sebagai string ("740") di sebagian endpoint, di
-//     tempat lain sebagai number. Semua field numerik pakai Num.
+// Two things make this package different from a plain REST client:
+//   - responses are wrapped in an envelope {success, code, message, data}, but some
+//     endpoints return a bare array or object without the envelope;
+//   - IDs and numbers are sent as strings ("740") on some endpoints, and as
+//     numbers on others. All numeric fields use Num.
 package api
 
 import (
@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-// DefaultBaseURL adalah endpoint produksi portal.
+// DefaultBaseURL is the production portal endpoint.
 const DefaultBaseURL = "https://api.portal.biznetgio.com/v1"
 
 const (
@@ -28,14 +28,14 @@ const (
 	maxAttempts    = 3
 )
 
-// Client memanggil Portal API dengan header x-token.
+// Client calls the Portal API with an x-token header.
 type Client struct {
 	BaseURL string
 	Token   string
 	HTTP    *http.Client
 }
 
-// New membuat client. baseURL dan timeout boleh kosong (dipakai default).
+// New creates a client. baseURL and timeout may be empty; defaults are used.
 func New(baseURL, token string, timeout time.Duration) *Client {
 	if baseURL == "" {
 		baseURL = DefaultBaseURL
@@ -49,14 +49,14 @@ func New(baseURL, token string, timeout time.Duration) *Client {
 		HTTP: &http.Client{
 			Timeout: timeout,
 			Transport: &http.Transport{
-				// Default-nya 10 detik, terlalu pendek buat portal ini.
+				// The default is 10 seconds, which is too short for this portal.
 				TLSHandshakeTimeout: timeout,
 			},
 		},
 	}
 }
 
-// Error menandai respons gagal, baik non-2xx maupun success=false di envelope.
+// Error marks a failed response, either non-2xx or success=false in the envelope.
 type Error struct {
 	Status int
 	Code   int
@@ -75,7 +75,7 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("biznetgio: http %d: %s", e.Status, msg)
 }
 
-// Retryable benar bila request sebaiknya diulang (rate limit / server error).
+// Retryable is true when the request should be retried (rate limit or server error).
 func (e *Error) Retryable() bool {
 	switch e.Status {
 	case http.StatusTooManyRequests,
@@ -88,8 +88,8 @@ func (e *Error) Retryable() bool {
 	return false
 }
 
-// IsNotFound melaporkan apakah error ini berarti objek tidak ada. Portal
-// kadang mengirim HTTP 200 dengan code 404 di envelope, jadi keduanya dicek.
+// IsNotFound reports whether this error means the object does not exist. The portal
+// sometimes sends HTTP 200 with code 404 in the envelope, so both are checked.
 func IsNotFound(err error) bool {
 	var e *Error
 	if errors.As(err, &e) {
@@ -105,15 +105,15 @@ type envelope struct {
 	Data    json.RawMessage `json:"data"`
 }
 
-// Do memanggil API dan menaruh isi "data" (atau body utuh bila tanpa
-// envelope) ke out. out boleh nil.
+// Do calls the API and puts the "data" content (or the full body when there is no
+// envelope) into out. out may be nil.
 func (c *Client) Do(ctx context.Context, method, path string, in, out any) error {
 	_, err := c.do(ctx, method, path, in, out)
 	return err
 }
 
-// DoRaw sama seperti Do tapi mengembalikan body mentah, untuk endpoint yang
-// field-nya tidak terdokumentasi (mis. private key di response create keypair).
+// DoRaw is like Do but returns the raw body, for endpoints with
+// undocumented fields (for example, the private key in the create keypair response).
 func (c *Client) DoRaw(ctx context.Context, method, path string, in, out any) ([]byte, error) {
 	return c.do(ctx, method, path, in, out)
 }
@@ -137,9 +137,9 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) ([]by
 		}
 		raw, status, err := c.send(ctx, method, path, body)
 		if err != nil {
-			// GET aman diulang (timeout TLS/Reset sering terjadi). POST/PUT/
-			// DELETE sengaja tidak: order bisa dobel kalau request masuk tapi
-			// response-nya yang hilang.
+			// GET is safe to retry (TLS timeouts and resets are common). POST/PUT/
+			// DELETE are not retried on purpose: an order could be duplicated if the
+			// request arrived but the response was lost.
 			if method == http.MethodGet && attempt < maxAttempts {
 				continue
 			}
@@ -228,8 +228,8 @@ func newError(status int, raw []byte) error {
 	return e
 }
 
-// messageText merapikan field message yang bisa berupa string atau object
-// (FastAPI mengirim {"detail": ...} untuk error validasi).
+// messageText cleans up the message field, which can be a string or an object
+// (FastAPI sends {"detail": ...} for validation errors).
 func messageText(raw json.RawMessage) string {
 	if len(raw) == 0 {
 		return ""
@@ -263,7 +263,7 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Num menampung angka yang bisa datang sebagai number atau string terquote.
+// Num holds a number that may arrive as a number or a quoted string.
 type Num int64
 
 func (n *Num) UnmarshalJSON(b []byte) error {
@@ -280,7 +280,7 @@ func (n *Num) UnmarshalJSON(b []byte) error {
 		*n = Num(int64(f))
 		return nil
 	}
-	return fmt.Errorf("biznetgio: %q bukan angka", s)
+	return fmt.Errorf("biznetgio: %q is not a number", s)
 }
 
 func (n Num) Int64() int64   { return int64(n) }

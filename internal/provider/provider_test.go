@@ -10,7 +10,7 @@ import (
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
 )
 
-// modelTags ambil daftar tag tfsdk dari sebuah struct model.
+// modelTags collects the tfsdk tags from a model struct.
 func modelTags(model any) map[string]bool {
 	tags := map[string]bool{}
 	t := reflect.TypeOf(model)
@@ -64,7 +64,7 @@ func TestResourceModelsMatchSchema(t *testing.T) {
 
 		missing, extra := diffTags(attrs, modelTags(tc.model))
 		if len(missing) > 0 || len(extra) > 0 {
-			t.Errorf("%s: tidak ada di model=%v, tidak ada di schema=%v", tc.name, missing, extra)
+			t.Errorf("%s: missing from model=%v, missing from schema=%v", tc.name, missing, extra)
 		}
 	}
 }
@@ -97,7 +97,7 @@ func TestDataSourceModelsMatchSchema(t *testing.T) {
 
 		missing, extra := diffTags(attrs, modelTags(tc.model))
 		if len(missing) > 0 || len(extra) > 0 {
-			t.Errorf("%s: tidak ada di model=%v, tidak ada di schema=%v", tc.name, missing, extra)
+			t.Errorf("%s: missing from model=%v, missing from schema=%v", tc.name, missing, extra)
 		}
 	}
 }
@@ -109,7 +109,7 @@ func TestProviderSchemasBuild(t *testing.T) {
 	metaResp := &fwprovider.MetadataResponse{}
 	p.Metadata(ctx, fwprovider.MetadataRequest{}, metaResp)
 	if metaResp.TypeName != "biznetgiocloud" {
-		t.Errorf("type name = %q, ingin biznetgiocloud", metaResp.TypeName)
+		t.Errorf("type name = %q, want biznetgiocloud", metaResp.TypeName)
 	}
 
 	schemaResp := &fwprovider.SchemaResponse{}
@@ -119,17 +119,17 @@ func TestProviderSchemasBuild(t *testing.T) {
 	}
 	for _, want := range []string{"api_key", "base_url", "timeout"} {
 		if _, ok := schemaResp.Schema.Attributes[want]; !ok {
-			t.Errorf("atribut provider %q hilang", want)
+			t.Errorf("provider attribute %q is missing", want)
 		}
 	}
 
 	resources := p.Resources(ctx)
 	if len(resources) != 4 {
-		t.Errorf("jumlah resource = %d, ingin 4", len(resources))
+		t.Errorf("resource count = %d, want 4", len(resources))
 	}
 	dataSources := p.DataSources(ctx)
 	if len(dataSources) != 4 {
-		t.Errorf("jumlah data source = %d, ingin 4", len(dataSources))
+		t.Errorf("data source count = %d, want 4", len(dataSources))
 	}
 }
 
@@ -149,7 +149,7 @@ func TestTypeNames(t *testing.T) {
 		resp := &fwresource.MetadataResponse{}
 		tc.factory().Metadata(ctx, fwresource.MetadataRequest{ProviderTypeName: "biznetgiocloud"}, resp)
 		if resp.TypeName != tc.want {
-			t.Errorf("resource type = %q, ingin %q", resp.TypeName, tc.want)
+			t.Errorf("resource type = %q, want %q", resp.TypeName, tc.want)
 		}
 	}
 
@@ -166,7 +166,7 @@ func TestTypeNames(t *testing.T) {
 		resp := &datasource.MetadataResponse{}
 		tc.factory().Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "biznetgiocloud"}, resp)
 		if resp.TypeName != tc.want {
-			t.Errorf("data source type = %q, ingin %q", resp.TypeName, tc.want)
+			t.Errorf("data source type = %q, want %q", resp.TypeName, tc.want)
 		}
 	}
 }
@@ -185,7 +185,7 @@ func TestIPAddress(t *testing.T) {
 		{domain: "203.0.113.7", address: "139.190.97.252/21", want: "203.0.113.7"},
 	} {
 		if got := ipAddress(tc.domain, tc.address); got != tc.want {
-			t.Errorf("ipAddress(%q, %q) = %q, ingin %q", tc.domain, tc.address, got, tc.want)
+			t.Errorf("ipAddress(%q, %q) = %q, want %q", tc.domain, tc.address, got, tc.want)
 		}
 	}
 }
@@ -193,12 +193,12 @@ func TestIPAddress(t *testing.T) {
 func TestFirstKnownFallsBackToRaw(t *testing.T) {
 	raw := []byte(`{"success":true,"data":{"private_key":"ABC"}}`)
 	if got := firstKnown("", raw, "private_key", "pem"); got != "ABC" {
-		t.Errorf("firstKnown = %q, ingin ABC", got)
+		t.Errorf("firstKnown = %q, want ABC", got)
 	}
-	if got := firstKnown("sudah-ada", raw, "private_key"); got != "sudah-ada" {
-		t.Errorf("firstKnown menimpa nilai known: %q", got)
+	if got := firstKnown("already-set", raw, "private_key"); got != "already-set" {
+		t.Errorf("firstKnown overwrote the known value: %q", got)
 	}
-	if got := firstKnown("", []byte("bukan json"), "private_key"); got != "" {
-		t.Errorf("firstKnown untuk body rusak = %q, ingin kosong", got)
+	if got := firstKnown("", []byte("not json"), "private_key"); got != "" {
+		t.Errorf("firstKnown for a broken body = %q, want empty", got)
 	}
 }

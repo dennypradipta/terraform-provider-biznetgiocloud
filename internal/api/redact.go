@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// sensitiveKeys adalah potongan nama field yang tidak boleh masuk state.
+// sensitiveKeys are fragments of field names that must not enter state.
 var sensitiveKeys = []string{"password", "passwd", "secret", "token", "private", "sshkeys", "apikey"}
 
-// Redact menyalin JSON dan mengganti field sensitif dengan "***", supaya body
-// mentah bisa disimpan sebagai atribut `raw` tanpa membocorkan kredensial.
+// Redact copies JSON and replaces sensitive fields with "***", so the raw
+// body can be stored in the `raw` attribute without leaking credentials.
 func Redact(raw []byte) string {
 	var v any
 	if err := json.Unmarshal(raw, &v); err != nil {

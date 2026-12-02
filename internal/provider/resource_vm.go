@@ -99,7 +99,7 @@ var (
 
 func NewVMResource() resource.Resource { return &vmResource{} }
 
-// NewVMProResource adalah VM NEO Lite Pro (dedicated vCPU).
+// NewVMProResource is the NEO Lite Pro VM (dedicated vCPU).
 func NewVMProResource() resource.Resource { return &vmResource{pro: true} }
 
 func (r *vmResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -119,20 +119,20 @@ func (r *vmResource) service() *api.Service {
 
 func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "VM " + productLine(r.pro) + ". Order create dan upgrade adalah tagihan nyata di akun portal.",
+		MarkdownDescription: "VM " + productLine(r.pro) + ". Create and upgrade orders create real bills in the portal account.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Account id portal.",
+				MarkdownDescription: "Portal account ID.",
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"vm_name": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "Nama service, 6-16 karakter. Bisa diganti setelah dibuat.",
+				MarkdownDescription: "Service name, 6-16 characters. It can be changed after creation.",
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(6, 16),
-					stringvalidator.RegexMatches(namePattern, "hanya huruf, angka, titik, dan strip"),
+					stringvalidator.RegexMatches(namePattern, "only letters, numbers, dots, and dashes"),
 				},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -140,43 +140,43 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
-				MarkdownDescription: "Catatan bebas. Hanya dipakai saat order.",
+				MarkdownDescription: "Free-form note. It is only used when ordering.",
 			},
 			"ssh_and_console_user": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "User cloud-init untuk SSH dan console. Create-only, 6-32 karakter.",
+				MarkdownDescription: "cloud-init user for SSH and the console. Create-only, 6-32 characters.",
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(6, 32),
-					stringvalidator.RegexMatches(namePattern, "hanya huruf, angka, titik, dan strip"),
+					stringvalidator.RegexMatches(namePattern, "only letters, numbers, dots, and dashes"),
 				},
 			},
 			"console_password": schema.StringAttribute{
 				Required:            true,
 				Sensitive:           true,
-				MarkdownDescription: "Password console. Create-only, minimal 8 karakter alfanumerik dengan huruf besar, huruf kecil, dan angka.",
+				MarkdownDescription: "Console password. Create-only, at least 8 alphanumeric characters with an uppercase letter, a lowercase letter, and a digit.",
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(8),
-					stringvalidator.RegexMatches(alnumOnly, "hanya huruf dan angka"),
-					stringvalidator.RegexMatches(hasUpper, "butuh minimal satu huruf besar"),
-					stringvalidator.RegexMatches(hasLower, "butuh minimal satu huruf kecil"),
-					stringvalidator.RegexMatches(hasDigit, "butuh minimal satu angka"),
+					stringvalidator.RegexMatches(alnumOnly, "only letters and numbers"),
+					stringvalidator.RegexMatches(hasUpper, "needs at least one uppercase letter"),
+					stringvalidator.RegexMatches(hasLower, "needs at least one lowercase letter"),
+					stringvalidator.RegexMatches(hasDigit, "needs at least one digit"),
 				},
 			},
 			"product_id": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "Paket " + productLine(r.pro) + ". Mengganti nilai memanggil change-package (order baru).",
+				MarkdownDescription: "Package for " + productLine(r.pro) + ". Changing the value calls change-package (a new order).",
 			},
 			"select_os": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Template OS dari data source daftar OS " + productLine(r.pro) + ". Create-only; untuk ganti OS pakai `rebuild_os`.",
+				MarkdownDescription: "OS template from the OS list data source for " + productLine(r.pro) + ". Create-only; use `rebuild_os` to change the OS.",
 			},
 			"keypair_id": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "Keypair NEO Lite. Mengganti nilai memanggil change-keypair.",
+				MarkdownDescription: "NEO Lite keypair. Changing the value calls change-keypair.",
 			},
 			"cycle": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "Siklus billing: m, a, q, s, b, t, p4, p5. Create-only.",
+				MarkdownDescription: "Billing cycle: m, a, q, s, b, t, p4, p5. Create-only.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("m", "a", "q", "s", "b", "t", "p4", "p5"),
 				},
@@ -185,53 +185,53 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(true),
-				MarkdownDescription: "true = invoice langsung ditagih ke kartu. Dipakai juga untuk change-package dan resize disk.",
+				MarkdownDescription: "true = the invoice is charged to the card right away. Also used for change-package and disk resize.",
 			},
 			"promocode": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString(""),
-				MarkdownDescription: "Kode promo portal. Create-only.",
+				MarkdownDescription: "Portal promo code. Create-only.",
 			},
 			"power_state": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "Dikelola: start, stop, suspend, resume, shutdown, reset. Aksi dipanggil hanya saat nilainya berubah.",
+				MarkdownDescription: "Managed: start, stop, suspend, resume, shutdown, reset. The action runs only when the value changes.",
 				Validators: []validator.String{
 					stringvalidator.OneOf(powerStates...),
 				},
 			},
 			"rebuild_os": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "One-shot reinstall OS. Jalan hanya saat nilainya berubah; imbangi nilai yang sama dengan embel-embel `#timestamp` untuk memicu ulang. Menghapus isi disk.",
+				MarkdownDescription: "One-shot OS reinstall. It runs only when the value changes; repeat the same value with a `#timestamp` suffix to trigger it again. It erases the disk.",
 			},
 			"disk_size": schema.Int64Attribute{
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "Target kapasitas disk dalam GB, hanya bisa naik.",
+				MarkdownDescription: "Target disk capacity in GB. It can only increase.",
 				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 
-			"status":              schema.StringAttribute{Computed: true, MarkdownDescription: "Status portal: Active, Pending, Suspended, Terminated."},
-			"order_id":            schema.StringAttribute{Computed: true, MarkdownDescription: "Order id invoice saat create."},
-			"domain":              schema.StringAttribute{Computed: true, MarkdownDescription: "Field domain WHMCS; untuk NEO Lite biasanya IP publik."},
-			"ip_address":          schema.StringAttribute{Computed: true, MarkdownDescription: "`domain` di-parse sebagai IP; kosong kalau bukan IP."},
-			"osname":              schema.StringAttribute{Computed: true, MarkdownDescription: "OS yang terpasang."},
-			"region":              schema.StringAttribute{Computed: true, MarkdownDescription: "Kode region."},
-			"region_label":        schema.StringAttribute{Computed: true, MarkdownDescription: "Label region."},
-			"ciuser":              schema.StringAttribute{Computed: true, MarkdownDescription: "User dari cloud-init."},
-			"cipassword":          schema.StringAttribute{Computed: true, Sensitive: true, MarkdownDescription: "Password cloud-init."},
-			"uptime":              schema.Int64Attribute{Computed: true, MarkdownDescription: "Uptime dalam detik."},
-			"maxdisk":             schema.Int64Attribute{Computed: true, MarkdownDescription: "Kapasitas disk (Proxmox)."},
-			"maxmem":              schema.Int64Attribute{Computed: true, MarkdownDescription: "Batas RAM (MB)."},
-			"mem":                 schema.Int64Attribute{Computed: true, MarkdownDescription: "Pemakaian RAM."},
+			"status":              schema.StringAttribute{Computed: true, MarkdownDescription: "Portal status: Active, Pending, Suspended, Terminated."},
+			"order_id":            schema.StringAttribute{Computed: true, MarkdownDescription: "Invoice order ID at create time."},
+			"domain":              schema.StringAttribute{Computed: true, MarkdownDescription: "WHMCS domain field; for NEO Lite this is usually the public IP."},
+			"ip_address":          schema.StringAttribute{Computed: true, MarkdownDescription: "`domain` is parsed as an IP; empty if it is not an IP."},
+			"osname":              schema.StringAttribute{Computed: true, MarkdownDescription: "Installed OS."},
+			"region":              schema.StringAttribute{Computed: true, MarkdownDescription: "Region code."},
+			"region_label":        schema.StringAttribute{Computed: true, MarkdownDescription: "Region label."},
+			"ciuser":              schema.StringAttribute{Computed: true, MarkdownDescription: "cloud-init user."},
+			"cipassword":          schema.StringAttribute{Computed: true, Sensitive: true, MarkdownDescription: "cloud-init password."},
+			"uptime":              schema.Int64Attribute{Computed: true, MarkdownDescription: "Uptime in seconds."},
+			"maxdisk":             schema.Int64Attribute{Computed: true, MarkdownDescription: "Disk capacity (Proxmox)."},
+			"maxmem":              schema.Int64Attribute{Computed: true, MarkdownDescription: "RAM limit (MB)."},
+			"mem":                 schema.Int64Attribute{Computed: true, MarkdownDescription: "RAM in use."},
 			"cpus":                schema.Int64Attribute{Computed: true, MarkdownDescription: "CPU limit."},
-			"next_due":            schema.StringAttribute{Computed: true, MarkdownDescription: "Jatuh tempo berikutnya."},
-			"recurring_amount":    schema.Int64Attribute{Computed: true, MarkdownDescription: "Nominal tagihan per siklus."},
-			"billingcycle":        schema.StringAttribute{Computed: true, MarkdownDescription: "Siklus aktif versi portal, mis. monthly."},
-			"product_name":        schema.StringAttribute{Computed: true, MarkdownDescription: "Label paket aktif."},
-			"last_invoice_id":     schema.Int64Attribute{Computed: true, MarkdownDescription: "Id invoice terakhir."},
-			"last_invoice_status": schema.StringAttribute{Computed: true, MarkdownDescription: "Status invoice terakhir."},
-			"raw":                 schema.StringAttribute{Computed: true, Sensitive: true, MarkdownDescription: "Response akun terakhir, field rahasia di-mask."},
+			"next_due":            schema.StringAttribute{Computed: true, MarkdownDescription: "Next due date."},
+			"recurring_amount":    schema.Int64Attribute{Computed: true, MarkdownDescription: "Bill amount per cycle."},
+			"billingcycle":        schema.StringAttribute{Computed: true, MarkdownDescription: "Active cycle in the portal format, e.g. monthly."},
+			"product_name":        schema.StringAttribute{Computed: true, MarkdownDescription: "Active package label."},
+			"last_invoice_id":     schema.Int64Attribute{Computed: true, MarkdownDescription: "Last invoice ID."},
+			"last_invoice_status": schema.StringAttribute{Computed: true, MarkdownDescription: "Last invoice status."},
+			"raw":                 schema.StringAttribute{Computed: true, Sensitive: true, MarkdownDescription: "Latest account response; secret fields are masked."},
 
 			"timeouts": timeouts.Attributes(ctx, timeouts.Opts{
 				Create: true,
@@ -277,7 +277,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		PayWithCC:       api.YesNo(data.PayWithCreditCard.ValueBool()),
 	})
 	if err != nil {
-		resp.Diagnostics.AddError("Gagal memesan VM", err.Error())
+		resp.Diagnostics.AddError("Failed to order VM", err.Error())
 		return
 	}
 
@@ -285,21 +285,21 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 	data.OrderID = types.StringValue(order.OrderID)
 	if err := r.waitActive(ctx, order.AccountID); err != nil {
 		resp.Diagnostics.AddError(
-			"VM tidak aktif tepat waktu",
+			"VM did not become active in time",
 			fmt.Sprintf("account_id %s: %s", order.AccountID, err),
 		)
 		return
 	}
 
-	// disk_size disimpan sebagai target. Kalau lebih besar dari bawaan paket,
-	// resize dijalankan setelah VM aktif.
+	// disk_size is stored as the target. If it is larger than the package default,
+	// we resize after the VM is active.
 	targetDisk := data.DiskSize
 	if !targetDisk.IsNull() && !targetDisk.IsUnknown() {
 		data.DiskSize = types.Int64Null()
 	}
 
 	if err := r.refresh(ctx, &data); err != nil {
-		resp.Diagnostics.AddError("Gagal membaca VM setelah create", err.Error())
+		resp.Diagnostics.AddError("Failed to read VM after create", err.Error())
 		return
 	}
 
@@ -311,32 +311,32 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 				DiskSize:  want,
 				PayWithCC: api.YesNo(data.PayWithCreditCard.ValueBool()),
 			}); err != nil {
-				resp.Diagnostics.AddError("Gagal menambah disk setelah create", err.Error())
+				resp.Diagnostics.AddError("Failed to resize disk after create", err.Error())
 				return
 			}
 			if err := r.waitActive(ctx, data.ID.ValueString()); err != nil {
-				resp.Diagnostics.AddError("VM tidak kembali aktif setelah resize", err.Error())
+				resp.Diagnostics.AddError("VM did not become active again after resize", err.Error())
 				return
 			}
 			data.DiskSize = targetDisk
 		case want < actual:
 			resp.Diagnostics.AddAttributeError(
 				path.Root("disk_size"),
-				"Disk hanya bisa diperbesar",
-				fmt.Sprintf("Paket sudah memberi %d GB, config meminta %d GB.", actual, want),
+				"Disk can only be enlarged",
+				fmt.Sprintf("The package already provides %d GB, but the config asks for %d GB.", actual, want),
 			)
 			return
 		}
 	}
 
-	// power_state selain start berarti VM memang diminta mati/suspend.
+	// A power_state other than start means the VM was asked to stop or suspend.
 	if state := data.PowerState.ValueString(); state != "" && state != "start" {
 		if err := r.service().SetState(ctx, data.ID.ValueString(), state); err != nil {
-			resp.Diagnostics.AddError("Gagal mengubah daya VM", err.Error())
+			resp.Diagnostics.AddError("Failed to change VM power", err.Error())
 			return
 		}
 		if err := r.refresh(ctx, &data); err != nil {
-			resp.Diagnostics.AddError("Gagal membaca VM setelah ubah daya", err.Error())
+			resp.Diagnostics.AddError("Failed to read VM after power change", err.Error())
 			return
 		}
 	}
@@ -359,7 +359,7 @@ func (r *vmResource) Read(ctx context.Context, req resource.ReadRequest, resp *r
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("Gagal membaca VM", err.Error())
+		resp.Diagnostics.AddError("Failed to read VM", err.Error())
 		return
 	}
 
@@ -392,14 +392,14 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 
 	if changed(plan.VMName, state.VMName) {
 		if err := r.service().Rename(ctx, id, plan.VMName.ValueString()); err != nil {
-			resp.Diagnostics.AddError("Gagal mengganti nama VM", err.Error())
+			resp.Diagnostics.AddError("Failed to rename VM", err.Error())
 			return
 		}
 	}
 
 	if changedInt(plan.KeypairID, state.KeypairID) {
 		if err := r.service().AssignKeypair(ctx, id, plan.KeypairID.ValueInt64()); err != nil {
-			resp.Diagnostics.AddError("Gagal mengganti keypair", err.Error())
+			resp.Diagnostics.AddError("Failed to change keypair", err.Error())
 			return
 		}
 		data.KeypairID = plan.KeypairID
@@ -411,12 +411,12 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 			PayWithCC:    api.YesNo(plan.PayWithCreditCard.ValueBool()),
 		})
 		if err != nil {
-			resp.Diagnostics.AddError("Gagal ganti paket", err.Error())
+			resp.Diagnostics.AddError("Failed to change package", err.Error())
 			return
 		}
 		data.ProductID = plan.ProductID
 		if err := r.waitActive(ctx, id); err != nil {
-			resp.Diagnostics.AddError("VM tidak kembali aktif setelah ganti paket", err.Error())
+			resp.Diagnostics.AddError("VM did not become active again after package change", err.Error())
 			return
 		}
 	}
@@ -427,12 +427,12 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 			PayWithCC: api.YesNo(plan.PayWithCreditCard.ValueBool()),
 		})
 		if err != nil {
-			resp.Diagnostics.AddError("Gagal menambah disk", err.Error())
+			resp.Diagnostics.AddError("Failed to resize disk", err.Error())
 			return
 		}
 		data.DiskSize = plan.DiskSize
 		if err := r.waitActive(ctx, id); err != nil {
-			resp.Diagnostics.AddError("VM tidak kembali aktif setelah resize", err.Error())
+			resp.Diagnostics.AddError("VM did not become active again after resize", err.Error())
 			return
 		}
 	}
@@ -440,35 +440,35 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	if changed(plan.RebuildOS, state.RebuildOS) && !plan.RebuildOS.IsNull() && !plan.RebuildOS.IsUnknown() {
 		image := strings.SplitN(plan.RebuildOS.ValueString(), "#", 2)[0]
 		if err := r.service().Rebuild(ctx, id, image); err != nil {
-			resp.Diagnostics.AddError("Gagal rebuild OS", err.Error())
+			resp.Diagnostics.AddError("Failed to rebuild OS", err.Error())
 			return
 		}
 		data.RebuildOS = plan.RebuildOS
 		if err := r.waitActive(ctx, id); err != nil {
-			resp.Diagnostics.AddError("VM tidak kembali aktif setelah rebuild", err.Error())
+			resp.Diagnostics.AddError("VM did not become active again after rebuild", err.Error())
 			return
 		}
 	}
 
 	if changed(plan.PowerState, state.PowerState) && !plan.PowerState.IsNull() {
 		if err := r.service().SetState(ctx, id, plan.PowerState.ValueString()); err != nil {
-			resp.Diagnostics.AddError("Gagal mengubah daya VM", err.Error())
+			resp.Diagnostics.AddError("Failed to change VM power", err.Error())
 			return
 		}
 		data.PowerState = plan.PowerState
 	}
 
 	if err := r.refresh(ctx, &data); err != nil {
-		resp.Diagnostics.AddError("Gagal membaca VM setelah update", err.Error())
+		resp.Diagnostics.AddError("Failed to read VM after update", err.Error())
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-// copyCreateOnlyFields menyalin field yang cuma dipakai saat order dari plan
-// ke state. Portal tidak mengembalikannya, jadi setelah import/update nilainya
-// harus diambil dari config supaya state konsisten dengan plan.
+// copyCreateOnlyFields copies fields that are only used at order time from the
+// plan into state. The portal does not return them, so after import or update
+// they must come from the config to keep state consistent with the plan.
 func copyCreateOnlyFields(data, plan *vmModel) {
 	data.SSHUser = plan.SSHUser
 	data.ConsolePassword = plan.ConsolePassword
@@ -499,23 +499,23 @@ func (r *vmResource) Delete(ctx context.Context, req resource.DeleteRequest, res
 	defer cancel()
 
 	if err := r.service().DeleteVM(ctx, data.ID.ValueString()); err != nil && !api.IsNotFound(err) {
-		resp.Diagnostics.AddError("Gagal menghapus VM", err.Error())
+		resp.Diagnostics.AddError("Failed to delete VM", err.Error())
 	}
 }
 
 func (r *vmResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	if !accountIDRegex.MatchString(req.ID) {
 		resp.Diagnostics.AddError(
-			"Format id salah",
-			fmt.Sprintf("Import biznetgiocloud_neolite_vm pakai account_id numerik, bukan %q.", req.ID),
+			"Invalid id format",
+			fmt.Sprintf("Import biznetgiocloud_neolite_vm with a numeric account_id, not %q.", req.ID),
 		)
 		return
 	}
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-// ModifyPlan menahan perubahan field yang cuma dipakai saat order, supaya
-// tidak ada aksi diam-diam atau diff permanen.
+// ModifyPlan blocks changes to fields that are only used at order time, to
+// avoid hidden actions or a permanent diff.
 func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.State.Raw.IsNull() || req.Config.Raw.IsNull() {
 		return
@@ -538,9 +538,9 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 		{"ssh_and_console_user", state.SSHUser, config.SSHUser},
 		{"console_password", state.ConsolePassword, config.ConsolePassword},
 		{"promocode", state.PromoCode, config.PromoCode},
-		// description sengaja tidak dicegah: portal menimpanya dengan ringkasan
-		// spesifikasi (mis. "2,4,60,1") saat order, jadi state hasil import
-		// pasti berbeda dari config. Update menyamakannya tanpa memanggil API.
+		// description is not blocked on purpose: the portal overwrites it with a
+		// spec summary (e.g. "2,4,60,1") at order time, so imported state always
+		// differs from the config. Update syncs it without an API call.
 	}
 	for _, field := range immutable {
 		if field.state.IsNull() || field.config.IsNull() || field.config.IsUnknown() {
@@ -551,8 +551,8 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 		}
 		resp.Diagnostics.AddAttributeError(
 			path.Root(field.attr),
-			"Atribut tidak bisa diubah",
-			fmt.Sprintf("%s hanya dibaca saat order VM. Buat resource baru untuk mengubahnya; %q != %q.",
+			"Attribute cannot be changed",
+			fmt.Sprintf("%s is only read when ordering a VM. Create a new resource to change it; %q != %q.",
 				field.attr, field.state.ValueString(), field.config.ValueString()),
 		)
 	}
@@ -561,8 +561,8 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 		config.DiskSize.ValueInt64() < state.DiskSize.ValueInt64() {
 		resp.Diagnostics.AddAttributeError(
 			path.Root("disk_size"),
-			"Disk hanya bisa diperbesar",
-			fmt.Sprintf("Portal tidak mendukung pengecilan disk (%d GB -> %d GB).",
+			"Disk can only be enlarged",
+			fmt.Sprintf("The portal does not support disk shrinkage (%d GB -> %d GB).",
 				state.DiskSize.ValueInt64(), config.DiskSize.ValueInt64()),
 		)
 	}
@@ -570,7 +570,7 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 
 func (r *vmResource) ready(diags *diag.Diagnostics) bool {
 	if r.client == nil {
-		diags.AddError("Provider belum terkonfigurasi", "Provider dipanggil sebelum api_key tersedia.")
+		diags.AddError("Provider is not configured", "The provider was called before api_key was available.")
 		return false
 	}
 	return true
@@ -628,7 +628,7 @@ func (r *vmResource) refresh(ctx context.Context, data *vmModel) error {
 		data.DiskSize = types.Int64Value(gb)
 	}
 
-	// Untuk resource hasil import: isi sebisanya supaya plan berikutnya bersih.
+	// For imported resources: fill in what we can so the next plan is clean.
 	if data.Description.IsNull() {
 		data.Description = types.StringValue(account.Description)
 	}
@@ -647,8 +647,8 @@ func (r *vmResource) refresh(ctx context.Context, data *vmModel) error {
 		data.KeypairID = types.Int64Value(account.Extra.KeypairID.Int64())
 	}
 
-	// vm-details bisa gagal (VM baru dibuat atau sedang down). Field-nya
-	// computed, jadi tetap harus punya nilai known supaya state valid.
+	// vm-details may fail (a new VM or a VM that is down). These fields are
+	// computed, so they still need known values for valid state.
 	data.Uptime = orZero(data.Uptime)
 	data.MaxDisk = orZero(data.MaxDisk)
 	data.MaxMem = orZero(data.MaxMem)
@@ -667,7 +667,7 @@ func (r *vmResource) refresh(ctx context.Context, data *vmModel) error {
 	return nil
 }
 
-// orZero mengganti nilai unknown/null dengan 0.
+// orZero replaces an unknown or null value with 0.
 func orZero(v types.Int64) types.Int64 {
 	if v.IsNull() || v.IsUnknown() {
 		return types.Int64Value(0)
@@ -675,8 +675,8 @@ func orZero(v types.Int64) types.Int64 {
 	return v
 }
 
-// ipAddress mengambil IP dari domain kalau ada, selain itu dari extra_details.address
-// yang berisi notasi CIDR. Portal sering mengirim domain kosong tapi address ada.
+// ipAddress gets the IP from the domain if present, otherwise from extra_details.address,
+// which holds CIDR notation. The portal often sends an empty domain but a set address.
 func ipAddress(domain, address string) string {
 	for _, candidate := range []string{domain, address} {
 		candidate = strings.TrimSpace(candidate)

@@ -9,12 +9,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 )
 
-// version diisi lewat -ldflags saat build rilis.
+// version is set through -ldflags in release builds.
 var version = "dev"
 
 func main() {
 	var debug bool
-	flag.BoolVar(&debug, "debug", false, "jalankan provider dengan dukungan debugger (delve)")
+	flag.BoolVar(&debug, "debug", false, "run the provider with debugger support (delve)")
 	flag.Parse()
 
 	opts := providerserver.ServeOpts{

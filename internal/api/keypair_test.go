@@ -38,7 +38,7 @@ func TestKeypairCreateAcceptsBothIDFields(t *testing.T) {
 				t.Fatalf("KeypairCreate: %v", err)
 			}
 			if id := got.ID().Int64(); id != tc.wantID {
-				t.Errorf("keypair id = %d, ingin %d", id, tc.wantID)
+				t.Errorf("keypair id = %d, want %d", id, tc.wantID)
 			}
 		})
 	}
@@ -52,9 +52,9 @@ func TestKeypairCreateErrorDoesNotLeakPrivateKey(t *testing.T) {
 
 	_, _, err := c.Neolite().KeypairCreate(context.Background(), "rlwn")
 	if err == nil {
-		t.Fatal("ingin error karena tidak ada keypair_id, dapat nil")
+		t.Fatal("want error because keypair_id is missing, got nil")
 	}
 	if strings.Contains(err.Error(), secret) {
-		t.Errorf("private key bocor di pesan error: %s", err)
+		t.Errorf("private key leaked in error message: %s", err)
 	}
 }
